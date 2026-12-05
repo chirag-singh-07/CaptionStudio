@@ -53,11 +53,18 @@ export async function extractAudioChunks(options: {
   videoPath: string;
   outputDir: string;
   segmentDurationSeconds?: number;
+  format?: "mp3" | "wav";
   signal?: AbortSignal;
 }): Promise<string[]> {
-  const segmentSec = options.segmentDurationSeconds ?? 600; // 10 min chunks (~4.8 MB each at 64kbps)
+  const format = options.format ?? "mp3";
+  const segmentSec = options.segmentDurationSeconds ?? (format === "wav" ? 25 : 600);
   await fs.mkdir(options.outputDir, { recursive: true });
-  const pattern = path.join(options.outputDir, "chunk-%03d.mp3");
+  const pattern = path.join(options.outputDir, `chunk-%03d.${format}`);
+
+  const codecArgs =
+    format === "wav"
+      ? ["-c:a", "pcm_s16le"]
+      : ["-b:a", "64k"];
 
   const args = [
     "-y",
@@ -75,8 +82,7 @@ export async function extractAudioChunks(options: {
     "16000",
     "-af",
     "highpass=f=80,dynaudnorm=f=150:g=15",
-    "-b:a",
-    "64k",
+    ...codecArgs,
     "-f",
     "segment",
     "-segment_time",
@@ -92,7 +98,7 @@ export async function extractAudioChunks(options: {
   }
 
   const files = (await fs.readdir(options.outputDir))
-    .filter((f) => f.endsWith(".mp3"))
+    .filter((f) => f.endsWith(`.${format}`))
     .sort()
     .map((f) => path.join(options.outputDir, f));
 

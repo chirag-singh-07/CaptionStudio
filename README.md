@@ -42,7 +42,9 @@ A local-first AI video captioning workstation built with **Next.js (App Router)*
      ffmpeg -version
      ffprobe -version
      ```
-3. **OpenAI API Key** (required for AI transcription; all other editing, timeline, preview, and MP4 rendering features work offline without an API key).
+3. **Speech Transcription API Key** (`NVIDIA_API_KEY` / `OPENAI_API_KEY`; all other editing, timeline, preview, and MP4 rendering features work offline without an API key).
+   - **NVIDIA Build (`build.nvidia.com/openai/whisper-large-v3`)**: Set `NVIDIA_API_KEY=nvapi-...` (or put your `nvapi-...` key in `OPENAI_API_KEY=nvapi-...`) to automatically use NVIDIA Riva gRPC (`grpc.nvcf.nvidia.com:443`).
+   - **OpenAI (`gpt-4o-transcribe` + `whisper-1`)**: Set `OPENAI_API_KEY=sk-...`.
 
 ---
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createJob } from "@/features/jobs/repository";
 import { getProjectById } from "@/features/projects/repository";
+import { resolveTranscriptionBackend } from "@/features/transcription/config";
 import { startTranscriptionSchema } from "@/lib/validation/schemas";
 
 export async function POST(
@@ -19,11 +20,12 @@ export async function POST(
     if (!project.video.hasAudio) {
       return NextResponse.json({ error: "This video does not contain an audio track." }, { status: 400 });
     }
-    if (!process.env.OPENAI_API_KEY?.trim()) {
+    const backend = resolveTranscriptionBackend();
+    if (!backend.configured) {
       return NextResponse.json(
         {
           error:
-            "OPENAI_API_KEY is not configured on the server. Add OPENAI_API_KEY to .env and restart Caption Studio.",
+            "Speech transcription API key is not configured. Add NVIDIA_API_KEY (nvapi-...) or OPENAI_API_KEY (sk-...) to .env and restart Caption Studio.",
         },
         { status: 503 }
       );

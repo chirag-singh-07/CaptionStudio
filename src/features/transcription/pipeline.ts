@@ -6,8 +6,8 @@ import { createCaption, roundTime } from "@/features/captions/operations";
 import type { AnimationPresetId, CaptionItem, CaptionPosition, WordTiming } from "@/types/caption";
 import type { TranscriptionLanguage } from "@/types/project";
 import { alignTokensToAudioEnergy, alignTokensToTimedWords } from "./alignment";
+import { createTranscriptionProvider } from "./config";
 import { mapLanguageLabel, normalizeTranscriptForLanguage } from "./language";
-import { OpenAITranscriptionProvider } from "./openai-provider";
 import type { TranscriptionPipelineResult, TranscriptionProgressEvent, TranscriptionProvider } from "./types";
 
 export interface SegmentCaptionsOptions {
@@ -97,7 +97,7 @@ export async function runTranscriptionPipeline(params: {
   signal?: AbortSignal;
   onProgress?: (event: TranscriptionProgressEvent) => Promise<void> | void;
 }): Promise<TranscriptionPipelineResult> {
-  const provider = params.provider ?? new OpenAITranscriptionProvider();
+  const provider = params.provider ?? createTranscriptionProvider();
   const audioDir = path.join(params.workingDir, "audio");
 
   await params.onProgress?.({
@@ -106,10 +106,14 @@ export async function runTranscriptionPipeline(params: {
     message: "Extracting and preprocessing audio track...",
   });
 
+  const chunkFormat = provider.preferredChunkFormat ?? "mp3";
+  const chunkSeconds = provider.preferredChunkSeconds ?? (chunkFormat === "wav" ? 25 : 600);
+
   const chunkFiles = await extractAudioChunks({
     videoPath: params.videoPath,
     outputDir: audioDir,
-    segmentDurationSeconds: 600,
+    format: chunkFormat,
+    segmentDurationSeconds: chunkSeconds,
     signal: params.signal,
   });
 

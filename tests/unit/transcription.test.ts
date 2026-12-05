@@ -9,6 +9,7 @@ import {
   normalizeTranscriptForLanguage,
   transliterateDevanagariToRoman,
 } from "@/features/transcription/language";
+import { resolveTranscriptionBackend } from "@/features/transcription/config";
 import { segmentWordsIntoCaptions } from "@/features/transcription/pipeline";
 
 describe("Language-aware Hinglish and Gujarati transcription helpers", () => {
@@ -81,5 +82,34 @@ describe("Language-aware Hinglish and Gujarati transcription helpers", () => {
 
   it("handles transliterateDevanagariToRoman cleanly", () => {
     expect(transliterateDevanagariToRoman("नमस्ते")).toMatch(/namast/i);
+  });
+
+  it("auto-detects NVIDIA vs OpenAI backend from env keys", () => {
+    const origOpenAi = process.env.OPENAI_API_KEY;
+    const origNvidia = process.env.NVIDIA_API_KEY;
+    const origForced = process.env.TRANSCRIPTION_PROVIDER;
+
+    try {
+      delete process.env.TRANSCRIPTION_PROVIDER;
+      delete process.env.NVIDIA_API_KEY;
+      process.env.OPENAI_API_KEY = "nvapi-test-key";
+      expect(resolveTranscriptionBackend().provider).toBe("nvidia");
+
+      process.env.OPENAI_API_KEY = "sk-test-key";
+      expect(resolveTranscriptionBackend().provider).toBe("openai");
+
+      process.env.NVIDIA_API_KEY = "nvapi-explicit";
+      expect(resolveTranscriptionBackend().provider).toBe("nvidia");
+
+      process.env.TRANSCRIPTION_PROVIDER = "openai";
+      expect(resolveTranscriptionBackend().provider).toBe("openai");
+    } finally {
+      if (origOpenAi === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = origOpenAi;
+      if (origNvidia === undefined) delete process.env.NVIDIA_API_KEY;
+      else process.env.NVIDIA_API_KEY = origNvidia;
+      if (origForced === undefined) delete process.env.TRANSCRIPTION_PROVIDER;
+      else process.env.TRANSCRIPTION_PROVIDER = origForced;
+    }
   });
 });

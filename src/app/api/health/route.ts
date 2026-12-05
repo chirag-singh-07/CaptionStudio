@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveTranscriptionBackend } from "@/features/transcription/config";
 import { ensureDatabaseReady } from "@/lib/database/client";
 import { getFfmpegBinary, getFfprobeBinary, runBinary } from "@/lib/ffmpeg/binary";
 import { ensureDataDirectories } from "@/lib/storage/paths";
@@ -13,12 +14,16 @@ export async function GET() {
       runBinary(getFfprobeBinary(), ["-version"]).catch(() => ({ code: 1, stdout: "", stderr: "" })),
     ]);
 
+    const backend = resolveTranscriptionBackend();
+
     return NextResponse.json({
       ok: true,
       database: "ready",
       ffmpeg: ffmpegRes.code === 0,
       ffprobe: ffprobeRes.code === 0,
-      openaiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()),
+      openaiConfigured: backend.configured,
+      transcriptionConfigured: backend.configured,
+      transcriptionProvider: backend.provider,
     });
   } catch (err) {
     return NextResponse.json(

@@ -30,6 +30,8 @@ export interface TranscriptionChunkInput {
 
 export interface TranscriptionProvider {
   readonly name: string;
+  readonly preferredChunkFormat?: "mp3" | "wav";
+  readonly preferredChunkSeconds?: number;
   transcribeChunk(input: TranscriptionChunkInput): Promise<RawTranscriptionResult>;
 }
 

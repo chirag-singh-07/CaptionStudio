@@ -67,7 +67,11 @@ export const ProjectDashboard: React.FC<{ initialProjects: ProjectSummary[] }> =
   const [renameTarget, setRenameTarget] = useState<ProjectSummary | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [health, setHealth] = useState<{ ffmpeg: boolean; openaiConfigured: boolean } | null>(null);
+  const [health, setHealth] = useState<{
+    ffmpeg: boolean;
+    openaiConfigured: boolean;
+    transcriptionProvider?: "nvidia" | "openai" | null;
+  } | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<CreateFormValues>({
@@ -83,7 +87,13 @@ export const ProjectDashboard: React.FC<{ initialProjects: ProjectSummary[] }> =
     fetch("/api/health")
       .then((r) => r.json())
       .then((d) => {
-        if (d.ok) setHealth({ ffmpeg: d.ffmpeg, openaiConfigured: d.openaiConfigured });
+        if (d.ok) {
+          setHealth({
+            ffmpeg: d.ffmpeg,
+            openaiConfigured: d.transcriptionConfigured ?? d.openaiConfigured,
+            transcriptionProvider: d.transcriptionProvider ?? null,
+          });
+        }
       })
       .catch(() => {});
   }, []);
@@ -220,7 +230,11 @@ export const ProjectDashboard: React.FC<{ initialProjects: ProjectSummary[] }> =
                     health.openaiConfigured ? "bg-[#D3F36B]" : "bg-amber-400"
                   }`}
                 />
-                OpenAI {health.openaiConfigured ? "configured" : "key needed"}
+                {health.transcriptionProvider === "nvidia"
+                  ? "NVIDIA Whisper ready"
+                  : health.openaiConfigured
+                    ? "OpenAI ready"
+                    : "API key needed"}
               </span>
             </div>
           ) : null}
