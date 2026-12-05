@@ -592,6 +592,28 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                 className="w-full h-8 rounded-lg border border-[#2C2D31] bg-[#202125] p-1 cursor-pointer"
               />
             </div>
+            <div>
+              <Label>Shadow Blur</Label>
+              <Input
+                type="number"
+                min={0}
+                max={40}
+                step={1}
+                value={typo.shadowBlur}
+                onChange={(e) => updateTypography({ shadowBlur: Math.max(0, Number(e.target.value) || 0) })}
+              />
+            </div>
+            <div>
+              <Label>Shadow Offset Y</Label>
+              <Input
+                type="number"
+                min={-20}
+                max={30}
+                step={1}
+                value={typo.shadowOffsetY}
+                onChange={(e) => updateTypography({ shadowOffsetY: Number(e.target.value) || 0 })}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -709,6 +731,50 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     } else {
                       updateStyleSettings({
                         defaultPosition: { ...styleSettings.defaultPosition, y },
+                      });
+                    }
+                  }}
+                />
+              </div>
+              <div>
+                <Label>Offset X (px)</Label>
+                <Input
+                  type="number"
+                  min={-400}
+                  max={400}
+                  step={2}
+                  value={selectedCaption?.position.offsetX ?? styleSettings.defaultPosition.offsetX}
+                  onChange={(e) => {
+                    const offsetX = Math.max(-400, Math.min(400, Number(e.target.value) || 0));
+                    if (selectedCaption) {
+                      updateCaption(selectedCaption.id, {
+                        position: { ...selectedCaption.position, offsetX },
+                      });
+                    } else {
+                      updateStyleSettings({
+                        defaultPosition: { ...styleSettings.defaultPosition, offsetX },
+                      });
+                    }
+                  }}
+                />
+              </div>
+              <div>
+                <Label>Offset Y (px)</Label>
+                <Input
+                  type="number"
+                  min={-400}
+                  max={400}
+                  step={2}
+                  value={selectedCaption?.position.offsetY ?? styleSettings.defaultPosition.offsetY}
+                  onChange={(e) => {
+                    const offsetY = Math.max(-400, Math.min(400, Number(e.target.value) || 0));
+                    if (selectedCaption) {
+                      updateCaption(selectedCaption.id, {
+                        position: { ...selectedCaption.position, offsetY },
+                      });
+                    } else {
+                      updateStyleSettings({
+                        defaultPosition: { ...styleSettings.defaultPosition, offsetY },
                       });
                     }
                   }}

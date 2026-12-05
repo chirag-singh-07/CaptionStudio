@@ -84,3 +84,21 @@ export async function cleanupStaleTempDirs(maxAgeHours = 12): Promise<number> {
   }
   return removed;
 }
+
+export async function cleanupStaleRenderDirs(maxAgeHours = 72): Promise<number> {
+  const rendersRoot = getRendersDir();
+  const entries = await fs.readdir(rendersRoot, { withFileTypes: true }).catch(() => []);
+  const cutoff = Date.now() - maxAgeHours * 3600 * 1000;
+  let removed = 0;
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const fullPath = path.join(rendersRoot, entry.name);
+    const stat = await fs.stat(fullPath).catch(() => null);
+    if (stat && stat.mtimeMs < cutoff) {
+      await fs.rm(fullPath, { recursive: true, force: true }).catch(() => {});
+      removed += 1;
+    }
+  }
+  return removed;
+}

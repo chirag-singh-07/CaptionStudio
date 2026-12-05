@@ -85,6 +85,12 @@ test.describe("Caption Studio End-to-End Workflow", () => {
     await page.getByTestId("caption-search").fill("");
     await expect(page.locator("textarea")).toHaveCount(2);
 
+    // Split second caption, then merge back
+    await page.getByTitle("Split caption").nth(1).click();
+    await expect(page.getByText("3 lines")).toBeVisible();
+    await page.getByTitle("Merge with next").nth(1).click();
+    await expect(page.getByText("2 lines")).toBeVisible();
+
     // Switch preset & animation in right sidebar
     await page.getByRole("button", { name: /Neon Glow/i }).click();
     await page.getByRole("tab", { name: "Animate" }).click();
@@ -92,8 +98,16 @@ test.describe("Caption Studio End-to-End Workflow", () => {
     await page.getByRole("option", { name: "Karaoke Highlight" }).click();
     await page.getByRole("button", { name: "Apply All" }).click();
 
-    // Verify timeline clips rendered and zoom works
+    // Verify timeline clips rendered, drag clip horizontally, and zoom
+    const firstClip = page.locator("[data-clip-id]").first();
     await expect(page.locator("[data-clip-id]")).toHaveCount(2);
+    const clipBox = await firstClip.boundingBox();
+    if (clipBox) {
+      await page.mouse.move(clipBox.x + clipBox.width / 2, clipBox.y + clipBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(clipBox.x + clipBox.width / 2 + 24, clipBox.y + clipBox.height / 2);
+      await page.mouse.up();
+    }
     await page.getByLabel("Zoom in timeline").click();
 
     // Save and reload to verify SQLite persistence

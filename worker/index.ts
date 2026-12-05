@@ -5,7 +5,7 @@ import {
   resetInterruptedProcessingJobs,
 } from "@/features/jobs/repository";
 import { ensureDatabaseReady } from "@/lib/database/client";
-import { cleanupStaleTempDirs, ensureDataDirectories } from "@/lib/storage/paths";
+import { cleanupStaleRenderDirs, cleanupStaleTempDirs, ensureDataDirectories } from "@/lib/storage/paths";
 import { processRenderJob } from "./processors/render";
 import { processTranscriptionJob } from "./processors/transcribe";
 
@@ -30,6 +30,7 @@ async function main() {
   await ensureDatabaseReady();
   await resetInterruptedProcessingJobs();
   await cleanupStaleTempDirs(12);
+  await cleanupStaleRenderDirs(72);
 
   console.log("[worker] Caption Studio background worker is online and polling for jobs...");
 
