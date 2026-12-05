@@ -12,6 +12,13 @@
   --cs-purple: #a68aff;
   --cs-text: #f4f4f5;
   --cs-muted: #92939c;
+  --font-inter: "Inter", "Segoe UI", system-ui;
+  --font-gujarati: "Noto Sans Gujarati", "Nirmala UI", "Shruti";
+  --font-space-grotesk: "Space Grotesk", "Segoe UI";
+  --font-plus-jakarta: "Plus Jakarta Sans", "Segoe UI";
+  --font-jetbrains-mono: "JetBrains Mono", Consolas, monospace;
+  --font-montserrat: "Montserrat", "Arial Black", sans-serif;
+  --font-playfair: "Playfair Display", Georgia, serif;
 }
 
 * {

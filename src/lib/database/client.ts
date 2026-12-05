@@ -6,11 +6,8 @@ import * as schema from "./schema";
 import { getDataRoot } from "../storage/paths";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __captionStudioDb: LibSQLDatabase<typeof schema> | undefined;
-  // eslint-disable-next-line no-var
   var __captionStudioClient: Client | undefined;
-  // eslint-disable-next-line no-var
   var __captionStudioDbReady: Promise<void> | undefined;
 }
 

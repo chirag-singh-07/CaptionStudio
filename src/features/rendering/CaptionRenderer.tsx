@@ -46,6 +46,35 @@ function buildClipPath(progress: number, direction: AnimationConfig["direction"]
   }
 }
 
+function computeVisibleWords(
+  words: WordTiming[],
+  isTypewriter: boolean,
+  uppercase: boolean,
+  visibleCharCount: number
+): Array<{ word: WordTiming; displayWord: string }> {
+  if (!isTypewriter) {
+    return words.map((w) => ({
+      word: w,
+      displayWord: uppercase ? w.text.toUpperCase() : w.text,
+    }));
+  }
+  let remaining = visibleCharCount;
+  const out: Array<{ word: WordTiming; displayWord: string }> = [];
+  for (const w of words) {
+    if (remaining <= 0) break;
+    const raw = uppercase ? w.text.toUpperCase() : w.text;
+    const chars = Array.from(raw);
+    if (chars.length > remaining) {
+      out.push({ word: w, displayWord: chars.slice(0, remaining).join("") });
+      remaining = 0;
+    } else {
+      out.push({ word: w, displayWord: raw });
+      remaining -= chars.length + 1;
+    }
+  }
+  return out;
+}
+
 export interface CaptionRendererProps {
   caption: CaptionItem;
   currentTime: number;
@@ -123,12 +152,19 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
       animConfig.preset === "word-pop" ||
       animConfig.preset === "smooth-word-reveal");
 
-  // Typewriter character slicing across words
+  // Typewriter character slicing across words (precomputed purely)
   const fullText = baseTypo.uppercase ? caption.text.toUpperCase() : caption.text;
   const visibleCharCount =
     animConfig.preset === "typewriter"
       ? Math.max(1, Math.ceil(Array.from(fullText).length * motion.typewriterProgress))
       : Infinity;
+
+  const visibleWords = computeVisibleWords(
+    words,
+    animConfig.preset === "typewriter",
+    baseTypo.uppercase,
+    visibleCharCount
+  );
 
   const bgColor = hexToRgba(baseTypo.backgroundColor, baseTypo.backgroundOpacity);
 
@@ -149,10 +185,8 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
   const clipPath = buildClipPath(motion.clipProgress, motion.clipDirection);
 
   const fontFamilyStack = baseTypo.customFontName
-    ? `'${baseTypo.customFontName}', ${baseTypo.fontFamily}, 'Noto Sans Gujarati', sans-serif`
-    : `${baseTypo.fontFamily}, 'Noto Sans Gujarati', sans-serif`;
-
-  let charsRemaining = visibleCharCount;
+    ? `'${baseTypo.customFontName}', ${baseTypo.fontFamily}, 'Noto Sans Gujarati', 'Nirmala UI', 'Shruti', sans-serif`
+    : `${baseTypo.fontFamily}, 'Noto Sans Gujarati', 'Nirmala UI', 'Shruti', sans-serif`;
 
   return (
     <div
@@ -209,19 +243,7 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
           overflowWrap: "anywhere",
         }}
       >
-        {words.map((word, wordIdx) => {
-          const rawWord = baseTypo.uppercase ? word.text.toUpperCase() : word.text;
-          let displayWord = rawWord;
-          if (animConfig.preset === "typewriter") {
-            if (charsRemaining <= 0) return null;
-            const chars = Array.from(rawWord);
-            if (chars.length > charsRemaining) {
-              displayWord = chars.slice(0, charsRemaining).join("");
-              charsRemaining = 0;
-            } else {
-              charsRemaining -= chars.length + 1; // +1 for space
-            }
-          }
+        {visibleWords.map(({ word, displayWord }, wordIdx) => {
 
           const wordElapsed = currentTime - word.start;
           const isActiveWord = currentTime >= word.start && currentTime <= word.end;

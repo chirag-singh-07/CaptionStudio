@@ -3,7 +3,7 @@ import path from "node:path";
 
 export function getDataRoot(): string {
   const configured = process.env.CAPTION_STUDIO_DATA_DIR || "./data";
-  return path.resolve(process.cwd(), configured);
+  return path.resolve(/*turbopackIgnore: true*/ process.cwd(), configured);
 }
 
 export function getUploadsDir(projectId?: string): string {

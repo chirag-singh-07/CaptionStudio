@@ -33,6 +33,16 @@ async function getRemotionBundle(): Promise<string> {
   const entryPoint = path.resolve(process.cwd(), "src/remotion/index.ts");
   cachedBundleLocation = await bundle({
     entryPoint,
+    webpackOverride: (config) => ({
+      ...config,
+      resolve: {
+        ...config.resolve,
+        alias: {
+          ...(config.resolve?.alias ?? {}),
+          "@": path.resolve(process.cwd(), "src"),
+        },
+      },
+    }),
     onProgress: () => {},
   });
   return cachedBundleLocation;

@@ -29,6 +29,7 @@ interface EditorSnapshot {
 }
 
 const MAX_HISTORY = 60;
+let lastTextEditGroup: { id: string; at: number } | null = null;
 
 function cloneSnapshot(state: {
   captions: CaptionItem[];
@@ -285,7 +286,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   updateCaptionText: (id, newText) => {
     const s = get();
-    s.pushHistory();
+    const now = Date.now();
+    if (!lastTextEditGroup || lastTextEditGroup.id !== id || now - lastTextEditGroup.at > 1500) {
+      s.pushHistory();
+    }
+    lastTextEditGroup = { id, at: now };
     const next = s.captions.map((c) =>
       c.id === id
         ? {

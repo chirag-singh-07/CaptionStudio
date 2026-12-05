@@ -316,7 +316,7 @@ export function enforceMonotonicWordTimings(
     const wStart = roundTime(Math.max(cursor, w.start));
     const wEnd = roundTime(
       i === words.length - 1
-        ? Math.max(wStart + 0.05, Math.min(maxEnd, Math.max(w.end, maxEnd)))
+        ? Math.min(maxEnd, Math.max(wStart + 0.05, w.end))
         : Math.max(wStart + 0.04, w.end)
     );
     out.push({
