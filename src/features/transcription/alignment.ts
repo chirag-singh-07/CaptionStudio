@@ -207,16 +207,21 @@ export async function alignTokensToAudioEnergy(
       energies.push(Math.sqrt(sumSq / frameSamples));
     }
 
-    const maxE = Math.max(...energies, 0.001);
-    const threshold = maxE * 0.14;
+    // Subtract adaptive noise floor (15th percentile) so background hum/music doesn't inflate pauses
+    const sortedE = [...energies].sort((a, b) => a - b);
+    const noiseFloor = sortedE[Math.floor(sortedE.length * 0.15)] * 1.15;
+    const netEnergies = energies.map((e) => Math.max(0, e - noiseFloor));
 
-    // Trim leading/trailing silence within the segment
+    const maxE = Math.max(...netEnergies, 0.001);
+    const threshold = maxE * 0.09;
+
+    // Trim leading/trailing silence tightly to actual speech onset/offset
     let firstActive = 0;
-    while (firstActive < energies.length - 1 && energies[firstActive] < threshold) {
+    while (firstActive < netEnergies.length - 1 && netEnergies[firstActive] < threshold) {
       firstActive++;
     }
-    let lastActive = energies.length - 1;
-    while (lastActive > firstActive && energies[lastActive] < threshold) {
+    let lastActive = netEnergies.length - 1;
+    while (lastActive > firstActive && netEnergies[lastActive] < threshold) {
       lastActive--;
     }
 
@@ -224,12 +229,14 @@ export async function alignTokensToAudioEnergy(
     const activeStart = segmentStart + firstActive * frameDur;
     const activeEnd = Math.max(activeStart + 0.1, segmentStart + (lastActive + 1) * frameDur);
 
-    // Weight timeline by local speech energy + syllable estimates
-    const activeSlice = energies.slice(firstActive, lastActive + 1);
+    // Weight timeline strictly by active speech energy; give silent pauses near-zero mass (0.002)
+    // so word boundaries jump cleanly across intra-segment pauses instead of stretching across silence.
+    const activeSlice = netEnergies.slice(firstActive, lastActive + 1);
     const cumulativeEnergy: number[] = [0];
     for (let k = 0; k < activeSlice.length; k++) {
-      const boosted = Math.max(0.08, activeSlice[k] / maxE);
-      cumulativeEnergy.push(cumulativeEnergy[k] + boosted);
+      const normalized = activeSlice[k] / maxE;
+      const weight = activeSlice[k] >= threshold ? Math.max(0.12, normalized) : 0.002;
+      cumulativeEnergy.push(cumulativeEnergy[k] + weight);
     }
     const totalEnergyMass = cumulativeEnergy[cumulativeEnergy.length - 1] || 1;
 
@@ -244,23 +251,36 @@ export async function alignTokensToAudioEnergy(
       cumWeight += weights[i];
       const targetMass = (cumWeight / totalWordWeight) * totalEnergyMass;
 
-      // Binary/linear search into cumulativeEnergy
+      // Advance start past any intra-segment silence before this word begins
+      let startFrame = Math.max(0, Math.floor((prevTime - activeStart) / frameDur));
+      while (
+        startFrame < activeSlice.length - 1 &&
+        activeSlice[startFrame] < threshold
+      ) {
+        startFrame++;
+      }
+      const wordStart =
+        i === 0
+          ? roundTime(activeStart)
+          : roundTime(Math.max(prevTime, activeStart + startFrame * frameDur));
+
+      // Find frame where cumulative energy reaches targetMass
       let frameIdx = cumulativeEnergy.findIndex((val) => val >= targetMass);
       if (frameIdx < 0) frameIdx = activeSlice.length;
 
-      const mappedTime =
+      const mappedEnd =
         i === tokens.length - 1
           ? roundTime(activeEnd)
-          : roundTime(Math.max(prevTime + 0.04, activeStart + frameIdx * frameDur));
+          : roundTime(Math.max(wordStart + 0.04, activeStart + frameIdx * frameDur));
 
       aligned.push({
         id: makeId("w"),
         text: tokens[i],
-        start: prevTime,
-        end: mappedTime,
-        confidence: 0.78,
+        start: wordStart,
+        end: mappedEnd,
+        confidence: 0.82,
       });
-      prevTime = mappedTime;
+      prevTime = mappedEnd;
     }
 
     return enforceMonotonicWordTimings(aligned, segmentStart, segmentEnd);

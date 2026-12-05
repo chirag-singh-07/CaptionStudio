@@ -1,6 +1,11 @@
 import path from "node:path";
 import fs from "node:fs/promises";
-import { extractAudioChunks } from "@/lib/ffmpeg/ffmpeg";
+import {
+  detectSpeechIslands,
+  extractAudioChunks,
+  extractCleanAudioWav,
+  sliceAudioWav,
+} from "@/lib/ffmpeg/ffmpeg";
 import { probeAudioDuration } from "@/lib/ffmpeg/ffprobe";
 import { createCaption, roundTime } from "@/features/captions/operations";
 import type { AnimationPresetId, CaptionItem, CaptionPosition, WordTiming } from "@/types/caption";
@@ -71,12 +76,16 @@ export function segmentWordsIntoCaptions(options: SegmentCaptionsOptions): Capti
     const currentText = bucket.map((w) => w.text).join(" ");
     const endsSentence = /[.!?।]$/.test(word.text);
     const endsClause = /[,;:]$/.test(word.text) && bucket.length >= 3;
+    const onlyOneWordBeforeGap =
+      i + 1 < words.length &&
+      (i + 2 === words.length || words[i + 2].start - words[i + 1].end > maxGapSeconds);
 
     if (
       endsSentence ||
       endsClause ||
-      bucket.length >= maxWordsPerCaption ||
-      currentText.length >= maxCharsPerCaption
+      ((bucket.length >= maxWordsPerCaption || currentText.length >= maxCharsPerCaption) &&
+        !onlyOneWordBeforeGap) ||
+      bucket.length >= maxWordsPerCaption + 2
     ) {
       flush();
     }
@@ -99,6 +108,7 @@ export async function runTranscriptionPipeline(params: {
 }): Promise<TranscriptionPipelineResult> {
   const provider = params.provider ?? createTranscriptionProvider();
   const audioDir = path.join(params.workingDir, "audio");
+  await fs.mkdir(audioDir, { recursive: true });
 
   await params.onProgress?.({
     stage: "extracting_audio",
@@ -106,98 +116,173 @@ export async function runTranscriptionPipeline(params: {
     message: "Extracting and preprocessing audio track...",
   });
 
-  const chunkFormat = provider.preferredChunkFormat ?? "mp3";
-  const chunkSeconds = provider.preferredChunkSeconds ?? (chunkFormat === "wav" ? 25 : 600);
-
-  const chunkFiles = await extractAudioChunks({
-    videoPath: params.videoPath,
-    outputDir: audioDir,
-    format: chunkFormat,
-    segmentDurationSeconds: chunkSeconds,
-    signal: params.signal,
-  });
-
   const allWords: WordTiming[] = [];
   const chunkTexts: string[] = [];
   let detectedRawLanguage: string | undefined;
-  let offsetSeconds = 0;
 
-  for (let idx = 0; idx < chunkFiles.length; idx++) {
-    if (params.signal?.aborted) {
-      throw new Error("Transcription cancelled.");
-    }
-
-    const chunkPath = chunkFiles[idx];
-    const probedDuration = await probeAudioDuration(chunkPath).catch(() => 0);
-    const chunkDuration = probedDuration > 0 ? probedDuration : 600;
+  if (provider.preferSpeechIslandSegmentation) {
+    const fullWavPath = path.join(audioDir, "full-audio.wav");
+    await extractCleanAudioWav(params.videoPath, fullWavPath, params.signal);
+    const totalDuration = Math.max(0.5, await probeAudioDuration(fullWavPath));
 
     await params.onProgress?.({
-      stage: idx === 0 && params.language === "auto" ? "detecting_language" : "transcribing",
-      progress: Math.min(75, 20 + Math.round((idx / chunkFiles.length) * 55)),
-      message:
-        chunkFiles.length > 1
-          ? `Transcribing audio chunk ${idx + 1} of ${chunkFiles.length}...`
-          : "Transcribing speech with AI...",
+      stage: "preprocessing",
+      progress: 18,
+      message: "Detecting speech segments and pauses...",
     });
 
-    const prevContext = chunkTexts.length ? chunkTexts[chunkTexts.length - 1] : undefined;
-    const raw = await provider.transcribeChunk({
-      audioPath: chunkPath,
-      language: params.language,
-      promptContext: prevContext,
+    const islands = await detectSpeechIslands(fullWavPath, totalDuration, {
+      minSilenceSec: 0.35,
+      maxIslandSec: 18,
+      paddingSec: 0.1,
       signal: params.signal,
     });
 
-    if (!detectedRawLanguage && raw.detectedLanguage) {
-      detectedRawLanguage = raw.detectedLanguage;
-    }
+    for (let idx = 0; idx < islands.length; idx++) {
+      if (params.signal?.aborted) {
+        throw new Error("Transcription cancelled.");
+      }
+      const island = islands[idx];
+      const islandWav = path.join(audioDir, `island-${String(idx).padStart(3, "0")}.wav`);
+      await sliceAudioWav(fullWavPath, islandWav, island.start, island.end, params.signal);
 
-    const normalized = normalizeTranscriptForLanguage(raw.text, params.language, raw.detectedLanguage);
-    if (!normalized) {
-      offsetSeconds += chunkDuration;
-      continue;
-    }
-    chunkTexts.push(normalized);
+      await params.onProgress?.({
+        stage: idx === 0 && params.language === "auto" ? "detecting_language" : "transcribing",
+        progress: Math.min(82, 22 + Math.round((idx / islands.length) * 60)),
+        message: `Transcribing speech segment ${idx + 1} of ${islands.length}...`,
+      });
 
-    await params.onProgress?.({
-      stage: "aligning_words",
-      progress: Math.min(86, 28 + Math.round(((idx + 0.7) / chunkFiles.length) * 55)),
-      message: "Aligning word-level timestamps...",
+      const prevContext = chunkTexts.length ? chunkTexts[chunkTexts.length - 1] : undefined;
+      const raw = await provider.transcribeChunk({
+        audioPath: islandWav,
+        language: params.language,
+        promptContext: prevContext,
+        signal: params.signal,
+      });
+      await fs.unlink(islandWav).catch(() => {});
+
+      if (!detectedRawLanguage && raw.detectedLanguage) {
+        detectedRawLanguage = raw.detectedLanguage;
+      }
+
+      const normalized = normalizeTranscriptForLanguage(raw.text, params.language, raw.detectedLanguage);
+      if (!normalized) continue;
+      chunkTexts.push(normalized);
+
+      if (raw.words.length > 0) {
+        const islandWords = alignTokensToTimedWords(
+          normalized,
+          raw.words,
+          0,
+          island.end - island.start
+        );
+        for (const w of islandWords) {
+          allWords.push({
+            ...w,
+            start: roundTime(w.start + island.start),
+            end: roundTime(w.end + island.start),
+          });
+        }
+      } else {
+        const tokens = normalized.split(/\s+/).filter(Boolean);
+        const aligned = await alignTokensToAudioEnergy(
+          fullWavPath,
+          tokens,
+          island.start,
+          island.end
+        );
+        allWords.push(...aligned);
+      }
+    }
+  } else {
+    const chunkFormat = provider.preferredChunkFormat ?? "mp3";
+    const chunkSeconds = provider.preferredChunkSeconds ?? (chunkFormat === "wav" ? 25 : 600);
+
+    const chunkFiles = await extractAudioChunks({
+      videoPath: params.videoPath,
+      outputDir: audioDir,
+      format: chunkFormat,
+      segmentDurationSeconds: chunkSeconds,
+      signal: params.signal,
     });
 
-    let chunkWords: WordTiming[];
-    if (raw.words.length > 0) {
-      chunkWords = alignTokensToTimedWords(normalized, raw.words, 0, chunkDuration);
-    } else if (raw.segments.length > 0) {
-      // Align segment-by-segment using acoustic energy envelope when native word timestamps are absent
-      chunkWords = [];
-      for (const seg of raw.segments) {
-        const segText = normalizeTranscriptForLanguage(seg.text, params.language, raw.detectedLanguage);
-        const segTokens = segText.split(/\s+/).filter(Boolean);
-        if (!segTokens.length) continue;
-        const alignedSegWords = await alignTokensToAudioEnergy(
-          chunkPath,
-          segTokens,
-          seg.start,
-          seg.end
-        );
-        chunkWords.push(...alignedSegWords);
+    let offsetSeconds = 0;
+
+    for (let idx = 0; idx < chunkFiles.length; idx++) {
+      if (params.signal?.aborted) {
+        throw new Error("Transcription cancelled.");
       }
-    } else {
-      const tokens = normalized.split(/\s+/).filter(Boolean);
-      chunkWords = await alignTokensToAudioEnergy(chunkPath, tokens, 0, chunkDuration);
-    }
 
-    // Apply chunk offset
-    for (const w of chunkWords) {
-      allWords.push({
-        ...w,
-        start: roundTime(w.start + offsetSeconds),
-        end: roundTime(w.end + offsetSeconds),
+      const chunkPath = chunkFiles[idx];
+      const probedDuration = await probeAudioDuration(chunkPath).catch(() => 0);
+      const chunkDuration = probedDuration > 0 ? probedDuration : 600;
+
+      await params.onProgress?.({
+        stage: idx === 0 && params.language === "auto" ? "detecting_language" : "transcribing",
+        progress: Math.min(75, 20 + Math.round((idx / chunkFiles.length) * 55)),
+        message:
+          chunkFiles.length > 1
+            ? `Transcribing audio chunk ${idx + 1} of ${chunkFiles.length}...`
+            : "Transcribing speech with AI...",
       });
-    }
 
-    offsetSeconds += chunkDuration;
+      const prevContext = chunkTexts.length ? chunkTexts[chunkTexts.length - 1] : undefined;
+      const raw = await provider.transcribeChunk({
+        audioPath: chunkPath,
+        language: params.language,
+        promptContext: prevContext,
+        signal: params.signal,
+      });
+
+      if (!detectedRawLanguage && raw.detectedLanguage) {
+        detectedRawLanguage = raw.detectedLanguage;
+      }
+
+      const normalized = normalizeTranscriptForLanguage(raw.text, params.language, raw.detectedLanguage);
+      if (!normalized) {
+        offsetSeconds += chunkDuration;
+        continue;
+      }
+      chunkTexts.push(normalized);
+
+      await params.onProgress?.({
+        stage: "aligning_words",
+        progress: Math.min(86, 28 + Math.round(((idx + 0.7) / chunkFiles.length) * 55)),
+        message: "Aligning word-level timestamps...",
+      });
+
+      let chunkWords: WordTiming[];
+      if (raw.words.length > 0) {
+        chunkWords = alignTokensToTimedWords(normalized, raw.words, 0, chunkDuration);
+      } else if (raw.segments.length > 0) {
+        chunkWords = [];
+        for (const seg of raw.segments) {
+          const segText = normalizeTranscriptForLanguage(seg.text, params.language, raw.detectedLanguage);
+          const segTokens = segText.split(/\s+/).filter(Boolean);
+          if (!segTokens.length) continue;
+          const alignedSegWords = await alignTokensToAudioEnergy(
+            chunkPath,
+            segTokens,
+            seg.start,
+            seg.end
+          );
+          chunkWords.push(...alignedSegWords);
+        }
+      } else {
+        const tokens = normalized.split(/\s+/).filter(Boolean);
+        chunkWords = await alignTokensToAudioEnergy(chunkPath, tokens, 0, chunkDuration);
+      }
+
+      for (const w of chunkWords) {
+        allWords.push({
+          ...w,
+          start: roundTime(w.start + offsetSeconds),
+          end: roundTime(w.end + offsetSeconds),
+        });
+      }
+
+      offsetSeconds += chunkDuration;
+    }
   }
 
   await params.onProgress?.({

@@ -38,7 +38,7 @@ export const VideoPreviewStage: React.FC<VideoPreviewStageProps> = ({ projectId 
   } | null>(null);
 
   const [previewQuality, setPreviewQuality] = useState<"standard" | "draft">("standard");
-  const isSeekingFromStoreRef = useRef(false);
+  const lastPlayerTimeRef = useRef(0);
 
   const video = useEditorStore((s) => s.video);
   const captions = useEditorStore((s) => s.captions);
@@ -94,11 +94,8 @@ export const VideoPreviewStage: React.FC<VideoPreviewStageProps> = ({ projectId 
 
     const onFrameUpdate = (e: { detail: { frame: number } }) => {
       const nextTime = e.detail.frame / fps;
-      isSeekingFromStoreRef.current = true;
+      lastPlayerTimeRef.current = nextTime;
       setCurrentTime(nextTime);
-      setTimeout(() => {
-        isSeekingFromStoreRef.current = false;
-      }, 0);
     };
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
@@ -131,12 +128,12 @@ export const VideoPreviewStage: React.FC<VideoPreviewStageProps> = ({ projectId 
   // Sync external seeks (from timeline or transcript clicks) -> Remotion Player
   useEffect(() => {
     const player = playerRef.current;
-    if (!player || isSeekingFromStoreRef.current) return;
+    if (!player) return;
+    // Only seek if currentTime changed externally (not from Player's own frameupdate)
+    if (Math.abs(currentTime - lastPlayerTimeRef.current) < 0.04) return;
+    lastPlayerTimeRef.current = currentTime;
     const targetFrame = Math.min(durationInFrames - 1, Math.max(0, Math.round(currentTime * fps)));
-    const playerFrame = player.getCurrentFrame();
-    if (Math.abs(playerFrame - targetFrame) > 1) {
-      player.seekTo(targetFrame);
-    }
+    player.seekTo(targetFrame);
   }, [currentTime, durationInFrames]);
 
   const handleCaptionPointerDown = (

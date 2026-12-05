@@ -117,7 +117,7 @@ describe("Media, SQLite, Transcription Pipeline, and Remotion+FFmpeg Render", ()
     expect(guRes.detectedLanguage).toBe("Gujarati");
     expect(guRes.captions.length).toBeGreaterThan(0);
     expect(guRes.captions[0].text).toContain("આજે આપણે");
-    expect(guRes.captions[0].words.length).toBe(6);
+    expect(guRes.captions[0].words.length).toBe(7);
 
     const hiRes = await runTranscriptionPipeline({
       videoPath: sampleVideoPath,

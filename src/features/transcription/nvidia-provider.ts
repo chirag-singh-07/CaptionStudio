@@ -78,6 +78,7 @@ export class NvidiaTranscriptionProvider implements TranscriptionProvider {
   readonly name = "nvidia";
   readonly preferredChunkFormat = "wav" as const;
   readonly preferredChunkSeconds = 25;
+  readonly preferSpeechIslandSegmentation = true;
 
   private getApiKey(): string {
     const backend = resolveTranscriptionBackend();

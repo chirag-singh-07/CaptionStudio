@@ -32,6 +32,7 @@ export interface TranscriptionProvider {
   readonly name: string;
   readonly preferredChunkFormat?: "mp3" | "wav";
   readonly preferredChunkSeconds?: number;
+  readonly preferSpeechIslandSegmentation?: boolean;
   transcribeChunk(input: TranscriptionChunkInput): Promise<RawTranscriptionResult>;
 }
 
