@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --cs-bg: #101113;
+  --cs-topbar: #141518;
+  --cs-sidebar: #151619;
+  --cs-panel: #18191c;
+  --cs-panel-raised: #202125;
+  --cs-border: #2c2d31;
+  --cs-lime: #d3f36b;
+  --cs-purple: #a68aff;
+  --cs-text: #f4f4f5;
+  --cs-muted: #92939c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--cs-bg);
+  color: var(--cs-text);
+  font-family: var(--font-inter), "Inter", "Noto Sans Gujarati", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.studio-stage-grid {
+  background-color: #101114;
+  background-image: radial-gradient(#292a30 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.studio-center-glow {
+  background: radial-gradient(ellipse at 50% 40%, #24252a 0%, #1a1b1f 43%, #17181b 100%);
+}
+
+/* Custom slim studio scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #141518;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #34353c;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4b4d56;
+}

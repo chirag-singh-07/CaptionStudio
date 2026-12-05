@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101113">
+  <title>Caption Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101113;
+      --panel: #18191c;
+      --panel-raised: #202125;
+      --line: #2c2d31;
+      --muted: #92939c;
+      --text: #f4f4f5;
+      --lime: #d3f36b;
+      --purple: #a68aff;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--bg); color: var(--text); }
+    button, input, select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { height: 68px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 34px; background: #141518; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 750; letter-spacing: -.3px; }
+    .brand-mark { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 9px; color: #141518; background: var(--lime); font-size: 15px; }
+    .top-actions, .top-right { display: flex; align-items: center; gap: 12px; }
+    .project-name { font-size: 12px; color: var(--muted); padding-right: 14px; border-right: 1px solid var(--line); }
+    .status { display: inline-flex; gap: 7px; align-items: center; color: #c8c8ce; font-size: 11px; }
+    .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--lime); }
+    .button { border: 1px solid var(--line); border-radius: 8px; background: #222328; padding: 9px 13px; font-size: 11px; font-weight: 650; transition: .18s ease; }
+    .button:hover { border-color: #55565d; background: #292a30; }
+    .button.primary { color: #141610; background: var(--lime); border-color: var(--lime); }
+    .button.primary:hover { background: #e0ff88; }
+    .button:disabled { opacity: .48; cursor: wait; }
+    .workspace { flex: 1; display: grid; grid-template-columns: minmax(265px, 310px) minmax(360px, 1fr) minmax(270px, 320px); min-height: 0; }
+    .sidebar { min-width: 0; padding: 23px 20px; background: #151619; overflow-y: auto; }
+    .left-sidebar { border-right: 1px solid var(--line); }
+    .right-sidebar { border-left: 1px solid var(--line); }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; color: #a4a4ac; font-size: 10px; font-weight: 750; letter-spacing: 1.15px; text-transform: uppercase; }
+    .step-tag { color: #6f7078; font-size: 10px; font-weight: 600; letter-spacing: .2px; text-transform: none; }
+    .upload-box { display: block; min-height: 126px; padding: 20px 14px; border: 1px dashed #45464d; border-radius: 10px; background: #1b1c20; text-align: center; transition: .2s ease; cursor: pointer; }
+    .upload-box:hover, .upload-box.dragging { border-color: var(--lime); background: #20221b; }
+    .upload-icon { margin: 0 auto 10px; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #393a40; border-radius: 10px; color: var(--lime); font-size: 17px; }
+    .upload-title { font-size: 12px; font-weight: 680; }
+    .upload-hint { margin-top: 5px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    #video-input { display: none; }
+    .media-card { display: none; margin-top: 11px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #1b1c20; }
+    .media-card.visible { display: block; }
+    .media-name { overflow: hidden; color: #dfdfe3; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .media-meta { margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .divider { height: 1px; margin: 21px 0; background: var(--line); }
+    .transcribe-card { padding: 14px; border: 1px solid #30312c; border-radius: 10px; background: linear-gradient(145deg, #22251c, #1a1b1d 68%); }
+    .transcribe-title { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; font-weight: 700; }
+    .spark { color: var(--lime); font-size: 15px; }
+    .transcribe-copy { margin-bottom: 12px; color: #a7a7ae; font-size: 10px; line-height: 1.5; }
+    .transcribe-card .button { width: 100%; }
+    .transcript-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+    .transcript-head .section-heading { margin: 0; }
+    .caption-count { padding: 3px 7px; border-radius: 5px; color: var(--lime); background: #2a2e1f; font-size: 9px; }
+    .transcript-list { display: flex; flex-direction: column; gap: 7px; }
+    .empty-transcript { padding: 15px 10px; border: 1px solid var(--line); border-radius: 8px; color: #85858e; font-size: 10px; line-height: 1.55; text-align: center; }
+    .caption-row { padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: #1a1b1f; }
+    .caption-row.active { border-color: #747d50; box-shadow: 0 0 0 1px #747d5033; }
+    .caption-time { display: flex; align-items: center; gap: 5px; margin-bottom: 7px; }
+    .caption-time input { width: 56px; padding: 3px 5px; border: 1px solid #303137; border-radius: 4px; outline: none; color: #b6b6bf; background: #131417; font-size: 9px; font-variant-numeric: tabular-nums; }
+    .caption-time input:focus, .caption-text:focus { border-color: #888e62; }
+    .caption-time span { color: #676870; font-size: 9px; }
+    .caption-text { width: 100%; min-height: 39px; resize: vertical; padding: 7px; border: 1px solid transparent; border-radius: 5px; outline: none; color: #e3e3e6; background: #222328; font-size: 10px; line-height: 1.45; }
+    .caption-size-row { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+    .caption-size-label { color: #92939c; font-size: 9px; }
+    .caption-size-select, .caption-size-input { height: 25px; border: 1px solid #36373d; border-radius: 5px; outline: none; color: #d7d7dc; background: #202125; font-size: 9px; }
+    .caption-size-select { width: 92px; padding: 0 5px; }
+    .caption-size-input { width: 54px; padding: 0 5px; }
+    .caption-size-select:focus, .caption-size-input:focus { border-color: #7f875b; }
+    .caption-size-unit { color: #85868e; font-size: 9px; }
+    .caption-position-row { display: flex; justify-content: flex-end; margin-top: 5px; }
+    .reset-caption-position { border: 0; padding: 2px 0; color: #a7a8af; background: transparent; font-size: 9px; }
+    .reset-caption-position:hover { color: var(--lime); }
+    .add-caption { width: 100%; margin-top: 9px; border: 1px dashed #383940; border-radius: 7px; padding: 8px; color: #b7b7bf; background: transparent; font-size: 10px; }
+    .add-caption:hover { border-color: #72745e; color: var(--lime); }
+    .editor { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 24px clamp(18px, 4vw, 58px) 25px; background: radial-gradient(ellipse at 50% 40%, #24252a 0%, #1a1b1f 43%, #17181b 100%); }
+    .editor-heading { width: min(100%, 800px); display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .editor-title { font-size: 13px; font-weight: 680; }
+    .editor-subtitle { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .ratio-chip { border: 1px solid #393a40; border-radius: 6px; padding: 6px 9px; color: #c4c4ca; background: #222328; font-size: 10px; }
+    .preview-stage { width: min(100%, 800px); min-height: 300px; flex: 1; display: grid; place-items: center; overflow: hidden; border: 1px solid #34353b; border-radius: 11px; background-color: #101114; background-image: radial-gradient(#292a30 1px, transparent 1px); background-size: 16px 16px; }
+    .video-frame { position: relative; display: none; width: 100%; height: 100%; max-height: 66vh; aspect-ratio: 16 / 9; overflow: hidden; background: #090a0b; }
+    .video-frame.show { display: block; }
+    .video-frame.portrait { width: auto; height: min(66vh, 680px); aspect-ratio: 9 / 16; }
+    .video-frame.square { width: auto; height: min(66vh, 600px); aspect-ratio: 1; }
+    #video-preview { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .caption-overlay { position: absolute; left: 7%; right: 7%; bottom: var(--caption-bottom, 9%); display: none; text-align: center; pointer-events: none; font-family: Arial, sans-serif; font-size: clamp(16px, 2.8vw, 36px); font-weight: 800; line-height: 1.15; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .caption-overlay.visible { display: block; }
+    .caption-overlay.movable { left: var(--caption-x); right: auto; top: var(--caption-y); bottom: auto; width: max-content; max-width: 86%; translate: -50% -50%; }
+    .caption-overlay .caption-inner { display: inline-block; max-width: 100%; padding: .12em .25em; -webkit-box-decoration-break: clone; box-decoration-break: clone; pointer-events: auto; cursor: grab; touch-action: none; }
+    .caption-overlay .caption-inner:active { cursor: grabbing; }
+    .caption-overlay.theme-bold .caption-inner { color: #fff; background: #080808; text-transform: uppercase; }
+    .caption-overlay.theme-clean .caption-inner { color: #fff; text-shadow: 0 2px 8px #000; }
+    .caption-overlay.theme-neon .caption-inner { color: #d8ff70; text-shadow: 0 0 5px #b4e443, 0 0 16px #91b92a; }
+    .caption-overlay.theme-typewriter .caption-inner { color: #fff; background: #111d; font-family: "Courier New", monospace; }
+    .caption-overlay.theme-soft .caption-inner { color: #fff; text-shadow: 0 2px 4px #000, 0 4px 14px #000; }
+    .caption-overlay.theme-highlight .caption-inner { color: #191a15; background: #d3f36b; }
+    .caption-overlay.theme-gradient .caption-inner { color: transparent; background-image: linear-gradient(90deg, #ff6a9c, #ffd36a, #a9ffce); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; }
+    .caption-overlay.theme-retro .caption-inner { color: #ffe8a3; background: #28152b; border: 1px solid #f778b7; text-shadow: 2px 2px #b447a2; text-transform: uppercase; }
+    .caption-overlay.theme-glass .caption-inner { color: #fff; border: 1px solid #ffffff73; border-radius: .35em; background: #263445a6; box-shadow: 0 4px 20px #0005; backdrop-filter: blur(8px); }
+    .caption-overlay.theme-bubble .caption-inner { position: relative; border-radius: .45em; color: #24231f; background: #fff8e9; box-shadow: 0 3px 12px #0005; }
+    .caption-overlay.theme-bubble .caption-inner::after { position: absolute; bottom: -.24em; left: 50%; width: .45em; height: .45em; transform: translateX(-50%) rotate(45deg); background: #fff8e9; content: ""; }
+    .caption-overlay.anim-pop { animation: pop-in .28s cubic-bezier(.2, 1.5, .5, 1) both; }
+    .caption-overlay.anim-fade { animation: fade-in .25s ease both; }
+    .caption-overlay.anim-slide { animation: slide-in .25s ease both; }
+    .caption-overlay.anim-bounce { animation: bounce-in .4s cubic-bezier(.25, 1.4, .45, 1) both; }
+    .caption-overlay.anim-glitch { animation: glitch-in .42s steps(2, end) both; }
+    .caption-overlay.anim-glitch .caption-inner { animation: glitch-text-shadow .42s steps(2, end) both; }
+    .caption-overlay.anim-typewriter { animation: typewriter-reveal .9s steps(var(--caption-steps, 20), end) both; }
+    .caption-overlay.anim-zoom { animation: zoom-in .36s cubic-bezier(.2, .8, .25, 1) both; }
+    .caption-overlay.anim-wipe { animation: wipe-in .45s ease both; }
+    .caption-overlay.anim-blur { animation: blur-in .45s ease both; }
+    .caption-overlay.anim-flicker { animation: flicker-in .45s steps(2, end) both; }
+    @keyframes pop-in { from { opacity: 0; transform: scale(.68); } to { opacity: 1; transform: scale(1); } }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slide-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bounce-in { from { opacity: 0; transform: translateY(18px) scale(.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes glitch-in { 0% { opacity: 0; transform: translateX(-3px); } 25% { opacity: 1; transform: translateX(3px); } 50% { transform: translateX(-2px); } 100% { opacity: 1; transform: translateX(0); } }
+    @keyframes glitch-text-shadow { 0% { text-shadow: -3px 0 #ff3ee8, 3px 0 #45efff; } 50% { text-shadow: 3px 0 #ff3ee8, -3px 0 #45efff; } 100% { text-shadow: 0 2px 4px #000; } }
+    @keyframes typewriter-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+    @keyframes zoom-in { from { opacity: 0; transform: scale(1.45); } to { opacity: 1; transform: scale(1); } }
+    @keyframes wipe-in { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+    @keyframes blur-in { from { opacity: 0; filter: blur(12px); } to { opacity: 1; filter: blur(0); } }
+    @keyframes flicker-in { 0%, 40% { opacity: .15; } 20%, 60%, 100% { opacity: 1; } 80% { opacity: .55; } }
+    .preview-placeholder { max-width: 300px; padding: 25px; color: #84858d; text-align: center; }
+    .placeholder-icon { margin-bottom: 12px; color: #b7c87d; font-size: 26px; }
+    .placeholder-title { margin-bottom: 6px; color: #d7d7dc; font-size: 12px; font-weight: 650; }
+    .placeholder-copy { font-size: 10px; line-height: 1.6; }
+    .transport { width: min(100%, 800px); margin-top: 13px; padding: 12px 14px; border: 1px solid #33343a; border-radius: 9px; background: #1c1d21; }
+    .transport-top { display: flex; align-items: center; gap: 11px; }
+    .play-button { width: 29px; height: 29px; flex: 0 0 auto; border: 1px solid #44454c; border-radius: 50%; color: var(--lime); background: #28292e; font-size: 11px; }
+    .timeline { flex: 1; height: 4px; accent-color: var(--lime); cursor: pointer; }
+    .timecode { min-width: 65px; color: #b8b8c0; font-size: 9px; font-variant-numeric: tabular-nums; text-align: right; }
+    .transport-hint { margin-top: 9px; color: #72737b; font-size: 9px; text-align: center; }
+    .timeline-panel { width: min(100%, 800px); margin-top: 12px; padding: 12px; border: 1px solid #33343a; border-radius: 9px; background: #1c1d21; }
+    .timeline-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .timeline-title { color: #dedee2; font-size: 11px; font-weight: 680; }
+    .timeline-subtitle { margin-top: 3px; color: #777881; font-size: 9px; }
+    .timeline-actions { display: flex; align-items: center; gap: 6px; }
+    .timeline-hint { margin-right: 5px; color: #85868e; font-size: 9px; }
+    .zoom-button { width: 24px; height: 23px; border: 1px solid #3a3b42; border-radius: 5px; background: #25262b; font-size: 13px; }
+    .zoom-button:hover { border-color: #777d58; color: var(--lime); }
+    .zoom-label { min-width: 43px; color: #9c9da5; font-size: 9px; text-align: center; }
+    .timeline-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid #303137; border-radius: 6px; scrollbar-color: #44454c #191a1e; scrollbar-width: thin; touch-action: pan-x; }
+    .timeline-content { position: relative; min-width: 100%; user-select: none; }
+    .timeline-ruler { position: relative; height: 26px; border-bottom: 1px solid #34353b; background: #1a1b1f; }
+    .timeline-ruler-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid #414249; }
+    .timeline-ruler-label { position: absolute; top: 5px; left: 5px; color: #85868f; font-size: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .timeline-track { position: relative; height: 48px; background-color: #202125; background-image: linear-gradient(to right, #34353b 1px, transparent 1px); }
+    .timeline-clip { position: absolute; top: 10px; height: 28px; min-width: 12px; overflow: hidden; border: 1px solid #7765bd; border-radius: 5px; color: #f0ecff; background: linear-gradient(110deg, #59468d, #40366d); cursor: grab; touch-action: none; }
+    .timeline-clip:hover { border-color: #b39aff; background: linear-gradient(110deg, #7157b0, #514287); }
+    .timeline-clip.active { border-color: var(--lime); box-shadow: 0 0 0 1px #d3f36b44; }
+    .timeline-clip:active { cursor: grabbing; }
+    .timeline-clip-label { display: block; overflow: hidden; padding: 6px 11px; font-size: 9px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+    .timeline-handle { position: absolute; z-index: 1; top: 0; bottom: 0; width: 9px; cursor: ew-resize; }
+    .timeline-handle.start { left: 0; }
+    .timeline-handle.end { right: 0; }
+    .timeline-playhead { position: absolute; z-index: 3; top: 0; bottom: 0; width: 1px; background: var(--lime); pointer-events: none; }
+    .timeline-playhead::before { position: absolute; top: 24px; left: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--lime); content: ""; }
+    .timeline-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #777881; font-size: 9px; pointer-events: none; }
+    .settings-group { margin-bottom: 23px; }
+    .control-label { display: block; margin-bottom: 7px; color: #9c9da5; font-size: 10px; font-weight: 600; }
+    .select-control, .number-control { width: 100%; height: 35px; border: 1px solid #36373d; border-radius: 7px; outline: none; padding: 0 10px; color: #e4e4e8; background: #202125; font-size: 10px; }
+    .select-control:focus, .number-control:focus { border-color: #7f875b; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .theme-button { min-width: 0; height: 57px; display: grid; place-items: center; border: 1px solid #37383e; border-radius: 8px; background: #202125; transition: .18s ease; }
+    .theme-button:hover { border-color: #66675f; }
+    .theme-button.selected { border-color: var(--lime); box-shadow: 0 0 0 1px #d3f36b38; }
+    .theme-sample { max-width: 90%; overflow: hidden; border-radius: 2px; padding: 3px 6px; color: white; font-size: 9px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
+    .theme-sample.bold { background: #111; text-transform: uppercase; }
+    .theme-sample.clean { text-shadow: 0 1px 5px #000; }
+    .theme-sample.neon { color: #d8ff70; text-shadow: 0 0 8px #9dc63e; }
+    .theme-sample.typewriter { background: #111d; font-family: monospace; }
+    .theme-sample.soft { text-shadow: 0 1px 5px #000; }
+    .theme-sample.highlight { color: #17180f; background: var(--lime); }
+    .theme-sample.gradient { color: #ff9a9d; background: linear-gradient(90deg, #ff6a9c, #ffd36a); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .theme-sample.retro { color: #ffe8a3; background: #28152b; text-shadow: 1px 1px #b447a2; }
+    .theme-sample.glass { border: 1px solid #ffffff73; background: #263445a6; }
+    .theme-sample.bubble { border-radius: 6px; color: #24231f; background: #fff8e9; }
+    .theme-name { margin-top: 4px; color: #b5b5bc; font-size: 9px; }
+    .color-control { width: 100%; height: 35px; padding: 4px; border: 1px solid #36373d; border-radius: 7px; background: #202125; }
+    .settings-note { margin: -7px 0 21px; color: #74757d; font-size: 9px; line-height: 1.55; }
+    .toast { position: fixed; z-index: 5; right: 22px; bottom: 22px; max-width: min(360px, calc(100vw - 44px)); padding: 12px 16px; transform: translateY(14px); opacity: 0; pointer-events: none; border: 1px solid #45464c; border-radius: 8px; color: #f0f0f2; background: #24252a; box-shadow: 0 12px 40px #0006; font-size: 11px; transition: .2s ease; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .loading .spark { animation: spin 1.3s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 1050px) {
+      .workspace { grid-template-columns: 260px minmax(300px, 1fr); }
+      .right-sidebar { grid-column: 1 / -1; display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 0 23px; border-left: 0; border-top: 1px solid var(--line); }
+      .right-sidebar .section-heading { grid-column: 1 / -1; }
+      .settings-group { margin-bottom: 16px; }
+    }
+    @media (max-width: 700px) {
+      .topbar { height: 58px; padding: 0 14px; }
+      .project-name, .status { display: none; }
+      .workspace { display: flex; flex-direction: column; }
+      .editor { order: 0; min-height: 580px; padding: 18px 14px; }
+      .left-sidebar { order: 1; border-right: 0; border-top: 1px solid var(--line); }
+      .right-sidebar { order: 2; display: block; }
+      .preview-stage { min-height: 250px; }
+      .timeline-header { align-items: flex-start; flex-direction: column; }
+      .timeline-actions { width: 100%; justify-content: flex-end; }
+      .timeline-hint { margin-right: auto; }
+      .video-frame { max-height: 56vh; }
+      .video-frame.portrait { height: min(56vh, 520px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">✳</span> Caption Studio</div>
+      <div class="top-right">
+        <span class="project-name">Untitled project</span>
+        <span class="status">Local preview</span>
+        <button class="button" id="export-button" type="button">Export SRT ↓</button>
+        <button class="button primary" id="render-button" type="button">Render video ↓</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar left-sidebar">
+        <div class="section-heading">Your video <span class="step-tag">01 / Upload</span></div>
+        <label class="upload-box" id="upload-box" for="video-input">
+          <div class="upload-icon">↑</div>
+          <div class="upload-title">Drop your video here</div>
+          <div class="upload-hint">or click to browse · MP4, MOV, WebM<br>Up to 500 MB</div>
+        </label>
+        <input id="video-input" type="file" accept="video/*">
+        <div class="media-card" id="media-card">
+          <div class="media-name" id="media-name"></div>
+          <div class="media-meta" id="media-meta"></div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="section-heading">AI transcription <span class="step-tag">02 / Captions</span></div>
+        <div class="transcribe-card">
+          <div class="transcribe-title"><span class="spark">✳</span><span>Turn speech into captions</span></div>
+          <div class="transcribe-copy">Generate timed captions automatically, then edit every word and timestamp.</div>
+          <button class="button primary" id="transcribe-button" type="button">✳ &nbsp; Auto-transcribe</button>
+        </div>
+
+        <div class="divider"></div>
+        <div class="transcript-head">
+          <div class="section-heading">Transcript</div>
+          <span class="caption-count" id="caption-count">0 lines</span>
+        </div>
+        <div class="transcript-list" id="transcript-list">
+          <div class="empty-transcript">Your captions will show up here.<br>Transcribe a video or add a line to get started.</div>
+        </div>
+        <button class="add-caption" id="add-caption" type="button">＋ Add caption line</button>
+      </aside>
+
+      <section class="editor">
+        <div class="editor-heading">
+          <div><div class="editor-title">Preview</div><div class="editor-subtitle">See your captions in action</div></div>
+          <select class="ratio-chip" id="ratio-select" aria-label="Video aspect ratio">
+            <option value="landscape">16:9 Landscape</option>
+            <option value="portrait">9:16 Portrait</option>
+            <option value="square">1:1 Square</option>
+          </select>
+        </div>
+        <div class="preview-stage">
+          <div class="preview-placeholder" id="preview-placeholder">
+            <div class="placeholder-icon">▶</div>
+            <div class="placeholder-title">Your video preview</div>
+            <div class="placeholder-copy">Upload a clip to preview your captions and styling right here.</div>
+          </div>
+          <div class="video-frame" id="video-frame">
+            <video id="video-preview" playsinline></video>
+            <div class="caption-overlay" id="caption-overlay"><span class="caption-inner" id="caption-inner"></span></div>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="transport-top">
+            <button class="play-button" id="play-button" type="button" aria-label="Play video">▶</button>
+            <input class="timeline" id="timeline" type="range" min="0" max="100" value="0" aria-label="Video position">
+            <span class="timecode" id="timecode">00:00 / 00:00</span>
+          </div>
+          <div class="transport-hint">Play to preview · drag the caption on the video to reposition it</div>
+        </div>
+        <div class="timeline-panel">
+          <div class="timeline-header">
+            <div><div class="timeline-title">Caption timeline</div><div class="timeline-subtitle">Drag clips to move · drag edges to trim · double-click to edit words</div></div>
+            <div class="timeline-actions">
+              <span class="timeline-hint">Zoom</span>
+              <button class="zoom-button" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+              <span class="zoom-label" id="zoom-label">40 px/s</span>
+              <button class="zoom-button" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+          <div class="timeline-scroll" id="timeline-scroll">
+            <div class="timeline-content" id="timeline-content">
+              <div class="timeline-playhead" id="timeline-playhead"></div>
+              <div class="timeline-ruler" id="timeline-ruler"></div>
+              <div class="timeline-track" id="timeline-track"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar right-sidebar">
+        <div class="section-heading">Caption design <span class="step-tag">03 / Style</span></div>
+        <div class="settings-group">
+          <label class="control-label" for="font-select">Font family</label>
+          <select class="select-control" id="font-select">
+            <option value="Arial, sans-serif">Arial</option>
+            <option value="Impact, sans-serif">Impact</option>
+            <option value="Georgia, serif">Georgia</option>
+            <option value="Verdana, sans-serif">Verdana</option>
+            <option value="'Trebuchet MS', sans-serif">Trebuchet</option>
+            <option value="'Courier New', monospace">Typewriter</option>
+          </select>
+        </div>
+        <div class="settings-group">
+          <label class="control-label" for="animation-select">Entrance animation</label>
+          <select class="select-control" id="animation-select">
+            <option value="pop">Pop in</option>
+            <option value="fade">Fade</option>
+            <option value="slide">Slide up</option>
+            <option value="bounce">Bounce</option>
+            <option value="glitch">Glitch</option>
+            <option value="typewriter">Typewriter reveal</option>
+            <option value="zoom">Zoom in</option>
+            <option value="wipe">Wipe</option>
+            <option value="blur">Blur in</option>
+            <option value="flicker">Flicker</option>
+            <option value="none">None</option>
+          </select>
+        </div>
+        <div class="settings-group">
+          <label class="control-label">Caption theme</label>
+          <div class="theme-grid" id="theme-grid">
+            <button class="theme-button selected" type="button" data-theme="bold"><span><span class="theme-sample bold">MAKE IT POP</span><span class="theme-name">Bold Pop</span></span></button>
+            <button class="theme-button" type="button" data-theme="clean"><span><span class="theme-sample clean">Clean &amp; Clear</span><span class="theme-name">Clean</span></span></button>
+            <button class="theme-button" type="button" data-theme="neon"><span><span class="theme-sample neon">NEON GLOW</span><span class="theme-name">Neon</span></span></button>
+            <button class="theme-button" type="button" data-theme="typewriter"><span><span class="theme-sample typewriter">typewriter...</span><span class="theme-name">Typewriter</span></span></button>
+            <button class="theme-button" type="button" data-theme="soft"><span><span class="theme-sample soft">Soft Shadow</span><span class="theme-name">Soft Shadow</span></span></button>
+            <button class="theme-button" type="button" data-theme="highlight"><span><span class="theme-sample highlight">HIGHLIGHT</span><span class="theme-name">Highlight</span></span></button>
+            <button class="theme-button" type="button" data-theme="gradient"><span><span class="theme-sample gradient">COLOR FLOW</span><span class="theme-name">Gradient</span></span></button>
+            <button class="theme-button" type="button" data-theme="retro"><span><span class="theme-sample retro">RETRO WAVE</span><span class="theme-name">Retro</span></span></button>
+            <button class="theme-button" type="button" data-theme="glass"><span><span class="theme-sample glass">GLASS CARD</span><span class="theme-name">Glass</span></span></button>
+            <button class="theme-button" type="button" data-theme="bubble"><span><span class="theme-sample bubble">Speech bubble</span><span class="theme-name">Bubble</span></span></button>
+          </div>
+        </div>
+        <div class="settings-group two-col">
+          <div>
+            <label class="control-label" for="size-select">Text size</label>
+            <select class="select-control" id="size-select">
+              <option value="22">Small</option><option value="30" selected>Medium</option><option value="40">Large</option><option value="50">Extra large</option>
+            </select>
+          </div>
+          <div>
+            <label class="control-label" for="position-select">Position</label>
+            <select class="select-control" id="position-select">
+              <option value="9">Bottom</option><option value="22">Lower</option><option value="42">Center</option><option value="68">Top</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-group two-col">
+          <div>
+            <label class="control-label" for="color-select">Text color</label>
+            <input class="color-control" id="color-select" type="color" value="#ffffff">
+          </div>
+          <div>
+            <label class="control-label" for="weight-select">Weight</label>
+            <select class="select-control" id="weight-select">
+              <option value="600">Regular</option><option value="750">Semibold</option><option value="850" selected>Bold</option><option value="950">Black</option>
+            </select>
+          </div>
+        </div>
+        <div class="settings-group">
+          <label class="control-label" for="outline-select">Text outline</label>
+          <select class="select-control" id="outline-select">
+            <option value="none">No outline</option><option value="1">Light outline</option><option value="2">Strong outline</option>
+          </select>
+        </div>
+        <div class="settings-note">For transcription, your video is sent to this local server; its extracted audio is sent to OpenAI. Temporary files are deleted afterward. Your API key stays on the server.</div>
+      </aside>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const videoInput = document.getElementById("video-input");
+    const video = document.getElementById("video-preview");
+    const videoFrame = document.getElementById("video-frame");
+    const overlay = document.getElementById("caption-overlay");
+    const captionInner = document.getElementById("caption-inner");
+    const transcriptList = document.getElementById("transcript-list");
+    const timeline = document.getElementById("timeline");
+    const timelineContent = document.getElementById("timeline-content");
+    const timelineRuler = document.getElementById("timeline-ruler");
+    const timelineTrack = document.getElementById("timeline-track");
+    const timelinePlayhead = document.getElementById("timeline-playhead");
+    const timelineScroll = document.getElementById("timeline-scroll");
+    const captions = [];
+    let activeUrl = null;
+    let toastTimer;
+    let lastCaption = "";
+    let isRendering = false;
+    let pixelsPerSecond = 40;
+    let dragState = null;
+    let lastTimelineClickIndex = null;
+    let positionDragState = null;
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 3600);
+    }
+
+    function downloadBlob(blob, filename) {
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+
+    function formatTime(seconds) {
+      if (!Number.isFinite(seconds)) return "00:00";
+      const safe = Math.max(0, seconds);
+      const minutes = Math.floor(safe / 60);
+      const remainder = Math.floor(safe % 60);
+      return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+    }
+
+    function secondsToInput(seconds) {
+      return Math.max(0, Number(seconds) || 0).toFixed(2);
+    }
+
+    function getTimelineDuration() {
+      const videoDuration = Number.isFinite(video.duration) ? video.duration : 0;
+      const captionEnd = captions.reduce((latest, caption) => Math.max(latest, caption.end), 0);
+      return Math.max(videoDuration, captionEnd, 60);
+    }
+
+    function updateTimelinePlayhead() {
+      const currentTime = video.currentTime || 0;
+      timelinePlayhead.style.left = `${currentTime * pixelsPerSecond}px`;
+      timelineTrack.querySelectorAll(".timeline-clip").forEach((clip) => {
+        const caption = captions[Number(clip.dataset.index)];
+        clip.classList.toggle("active", Boolean(caption && currentTime >= caption.start && currentTime <= caption.end));
+      });
+    }
+
+    function updateTimelineClip(index) {
+      const caption = captions[index];
+      const clip = timelineTrack.querySelector(`.timeline-clip[data-index="${index}"]`);
+      if (!caption || !clip) return;
+      clip.style.left = `${caption.start * pixelsPerSecond}px`;
+      clip.style.width = `${Math.max(12, (caption.end - caption.start) * pixelsPerSecond)}px`;
+      clip.title = `${formatTime(caption.start)} – ${formatTime(caption.end)} · ${caption.text}`;
+      clip.setAttribute("aria-label", `Caption ${index + 1}, ${formatTime(caption.start)} to ${formatTime(caption.end)}: ${caption.text}`);
+      clip.querySelector(".timeline-clip-label").textContent = caption.text || `Caption ${index + 1}`;
+    }
+
+    function renderTimeline() {
+      const duration = getTimelineDuration();
+      const width = Math.max(600, Math.ceil(duration * pixelsPerSecond));
+      timelineContent.style.width = `${width}px`;
+      timelineRuler.replaceChildren();
+      timelineTrack.replaceChildren();
+      timelineTrack.style.backgroundSize = `${pixelsPerSecond * 5}px 100%`;
+
+      const tickOptions = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
+      const minimumTick = Math.max(150 / pixelsPerSecond, duration / 120);
+      const tickInterval = tickOptions.find((seconds) => seconds >= minimumTick) || 3600;
+      for (let seconds = 0; seconds <= duration; seconds += tickInterval) {
+        const tick = document.createElement("div");
+        tick.className = "timeline-ruler-tick";
+        tick.style.left = `${seconds * pixelsPerSecond}px`;
+        const label = document.createElement("span");
+        label.className = "timeline-ruler-label";
+        label.textContent = formatTime(seconds);
+        tick.append(label);
+        timelineRuler.append(tick);
+      }
+
+      captions.forEach((caption, index) => {
+        const clip = document.createElement("div");
+        clip.className = "timeline-clip";
+        clip.dataset.index = index;
+        clip.tabIndex = 0;
+        const startHandle = document.createElement("span");
+        startHandle.className = "timeline-handle start";
+        startHandle.dataset.edge = "start";
+        const label = document.createElement("span");
+        label.className = "timeline-clip-label";
+        const endHandle = document.createElement("span");
+        endHandle.className = "timeline-handle end";
+        endHandle.dataset.edge = "end";
+        clip.append(startHandle, label, endHandle);
+        timelineTrack.append(clip);
+        updateTimelineClip(index);
+      });
+
+      if (!captions.length) {
+        const empty = document.createElement("div");
+        empty.className = "timeline-empty";
+        empty.textContent = video.src ? "Add a caption to start editing on the timeline" : "Upload a video and add captions to edit them on the timeline";
+        timelineTrack.append(empty);
+      }
+      updateTimelinePlayhead();
+    }
+
+    function renderTranscript() {
+      transcriptList.replaceChildren();
+      document.getElementById("caption-count").textContent = `${captions.length} ${captions.length === 1 ? "line" : "lines"}`;
+      if (!captions.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-transcript";
+        empty.innerHTML = "Your captions will show up here.<br>Transcribe a video or add a line to get started.";
+        transcriptList.append(empty);
+        renderTimeline();
+        return;
+      }
+
+      captions.forEach((caption, index) => {
+        const row = document.createElement("div");
+        row.className = "caption-row";
+        row.dataset.index = index;
+        const time = document.createElement("div");
+        time.className = "caption-time";
+        const start = document.createElement("input");
+        start.type = "number";
+        start.min = "0";
+        start.step = "0.1";
+        start.value = secondsToInput(caption.start);
+        start.setAttribute("aria-label", `Caption ${index + 1} start time in seconds`);
+        const separator = document.createElement("span");
+        separator.textContent = "→";
+        const end = document.createElement("input");
+        end.type = "number";
+        end.min = "0";
+        end.step = "0.1";
+        end.value = secondsToInput(caption.end);
+        end.setAttribute("aria-label", `Caption ${index + 1} end time in seconds`);
+        [start, end].forEach((input) => input.addEventListener("change", () => {
+          caption.start = Math.max(0, Number(start.value) || 0);
+          caption.end = Math.max(caption.start + 0.1, Number(end.value) || caption.start + 1);
+          end.value = secondsToInput(caption.end);
+          renderTimeline();
+          updatePreview();
+        }));
+        time.append(start, separator, end);
+        const text = document.createElement("textarea");
+        text.className = "caption-text";
+        text.value = caption.text;
+        text.setAttribute("aria-label", `Caption ${index + 1} text`);
+        text.addEventListener("input", () => {
+          caption.text = text.value;
+          updateTimelineClip(index);
+          updatePreview();
+        });
+        const sizeRow = document.createElement("div");
+        sizeRow.className = "caption-size-row";
+        const sizeLabel = document.createElement("label");
+        sizeLabel.className = "caption-size-label";
+        sizeLabel.textContent = "Text size";
+        const sizeSelect = document.createElement("select");
+        sizeSelect.className = "caption-size-select";
+        sizeSelect.setAttribute("aria-label", `Caption ${index + 1} text size`);
+        [
+          ["", "Project default"],
+          ["22", "Small"],
+          ["30", "Medium"],
+          ["40", "Large"],
+          ["50", "Extra large"],
+          ["custom", "Custom"],
+        ].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          sizeSelect.append(option);
+        });
+        sizeSelect.value = caption.size
+          ? (["22", "30", "40", "50"].includes(String(caption.size)) ? String(caption.size) : "custom")
+          : "";
+        const sizeInput = document.createElement("input");
+        sizeInput.className = "caption-size-input";
+        sizeInput.type = "number";
+        sizeInput.min = "8";
+        sizeInput.max = "100";
+        sizeInput.step = "1";
+        sizeInput.value = caption.size ? String(caption.size) : "";
+        sizeInput.placeholder = "Auto";
+        sizeInput.setAttribute("aria-label", `Caption ${index + 1} custom text size in pixels`);
+        sizeSelect.addEventListener("change", () => {
+          if (sizeSelect.value === "custom") {
+            const enteredSize = Number(sizeInput.value);
+            caption.size = enteredSize >= 8 && enteredSize <= 100
+              ? enteredSize
+              : Number(document.getElementById("size-select").value);
+            sizeInput.value = String(caption.size);
+          } else {
+            caption.size = sizeSelect.value ? Number(sizeSelect.value) : null;
+            sizeInput.value = caption.size ? String(caption.size) : "";
+          }
+          updatePreview();
+        });
+        sizeInput.addEventListener("input", () => {
+          if (!sizeInput.value) {
+            caption.size = null;
+            sizeSelect.value = "";
+          } else {
+            const value = Number(sizeInput.value);
+            if (!Number.isFinite(value) || value < 8 || value > 100) return;
+            caption.size = value;
+            sizeSelect.value = ["22", "30", "40", "50"].includes(String(value)) ? String(value) : "custom";
+          }
+          updatePreview();
+        });
+        sizeInput.addEventListener("change", () => {
+          if (!sizeInput.value) return;
+          const value = Number(sizeInput.value);
+          if (Number.isFinite(value) && value >= 8 && value <= 100) return;
+          sizeInput.setCustomValidity("Enter a size from 8 to 100 pixels.");
+          sizeInput.reportValidity();
+        });
+        sizeInput.addEventListener("input", () => sizeInput.setCustomValidity(""));
+        sizeLabel.htmlFor = `caption-size-${index}`;
+        sizeSelect.id = `caption-size-${index}`;
+        const sizeUnit = document.createElement("span");
+        sizeUnit.className = "caption-size-unit";
+        sizeUnit.textContent = "px";
+        sizeRow.append(sizeLabel, sizeSelect, sizeInput, sizeUnit);
+        const positionRow = document.createElement("div");
+        positionRow.className = "caption-position-row";
+        const resetPosition = document.createElement("button");
+        resetPosition.className = "reset-caption-position";
+        resetPosition.type = "button";
+        resetPosition.textContent = "Reset video position";
+        resetPosition.hidden = !Number.isFinite(caption.x) || !Number.isFinite(caption.y);
+        resetPosition.addEventListener("click", () => {
+          caption.x = null;
+          caption.y = null;
+          resetPosition.hidden = true;
+          updatePreview();
+        });
+        positionRow.append(resetPosition);
+        row.append(time, text, sizeRow, positionRow);
+        row.addEventListener("click", (event) => {
+          if (isRendering || event.target === start || event.target === end || event.target === text || event.target.closest(".caption-size-row") || event.target.closest(".caption-position-row")) return;
+          if (Number.isFinite(video.duration)) video.currentTime = caption.start;
+        });
+        transcriptList.append(row);
+      });
+      updatePreview();
+      renderTimeline();
+    }
+
+    function updatePreview() {
+      const current = video.currentTime || 0;
+      const index = captions.findIndex((caption) => current >= caption.start && current <= caption.end && caption.text.trim());
+      document.querySelectorAll(".caption-row").forEach((row) => {
+        row.classList.toggle("active", Number(row.dataset.index) === index);
+      });
+      if (index < 0) {
+        overlay.classList.remove("visible");
+        lastCaption = "";
+        return;
+      }
+      const caption = captions[index];
+      captionInner.textContent = caption.text;
+      overlay.style.fontSize = `${Number(caption.size) || Number(document.getElementById("size-select").value)}px`;
+      const customPosition = Number.isFinite(caption.x) && Number.isFinite(caption.y);
+      overlay.classList.toggle("movable", customPosition);
+      if (customPosition) {
+        overlay.style.setProperty("--caption-x", `${caption.x}%`);
+        overlay.style.setProperty("--caption-y", `${caption.y}%`);
+      } else {
+        overlay.style.removeProperty("--caption-x");
+        overlay.style.removeProperty("--caption-y");
+      }
+      overlay.classList.add("visible");
+      if (lastCaption !== `${index}:${caption.text}`) {
+        overlay.classList.remove(
+          "anim-pop",
+          "anim-fade",
+          "anim-slide",
+          "anim-bounce",
+          "anim-glitch",
+          "anim-typewriter",
+          "anim-zoom",
+          "anim-wipe",
+          "anim-blur",
+          "anim-flicker",
+        );
+        void captionInner.offsetWidth;
+        const animation = document.getElementById("animation-select").value;
+        overlay.style.setProperty("--caption-steps", Math.max(8, caption.text.length));
+        if (animation !== "none") overlay.classList.add(`anim-${animation}`);
+        lastCaption = `${index}:${caption.text}`;
+      }
+    }
+
+    captionInner.addEventListener("pointerdown", (event) => {
+      if (!video.src || isRendering) return;
+      const index = captions.findIndex((caption) => video.currentTime >= caption.start && video.currentTime <= caption.end);
+      if (index < 0) return;
+      const frameBounds = videoFrame.getBoundingClientRect();
+      const textBounds = captionInner.getBoundingClientRect();
+      if (!frameBounds.width || !frameBounds.height) return;
+      event.preventDefault();
+      positionDragState = {
+        pointerId: event.pointerId,
+        index,
+        offsetX: event.clientX - (textBounds.left + textBounds.width / 2),
+        offsetY: event.clientY - (textBounds.top + textBounds.height / 2),
+      };
+      captionInner.setPointerCapture(event.pointerId);
+    });
+
+    captionInner.addEventListener("pointermove", (event) => {
+      if (!positionDragState || positionDragState.pointerId !== event.pointerId) return;
+      const caption = captions[positionDragState.index];
+      const frameBounds = videoFrame.getBoundingClientRect();
+      const textBounds = captionInner.getBoundingClientRect();
+      if (!frameBounds.width || !frameBounds.height) return;
+      const horizontalMargin = Math.min(48, textBounds.width / frameBounds.width * 50);
+      const verticalMargin = Math.min(48, textBounds.height / frameBounds.height * 50);
+      const centerX = event.clientX - positionDragState.offsetX;
+      const centerY = event.clientY - positionDragState.offsetY;
+      const x = (centerX - frameBounds.left) / frameBounds.width * 100;
+      const y = (centerY - frameBounds.top) / frameBounds.height * 100;
+      caption.x = Math.round(Math.max(horizontalMargin, Math.min(100 - horizontalMargin, x)) * 10) / 10;
+      caption.y = Math.round(Math.max(verticalMargin, Math.min(100 - verticalMargin, y)) * 10) / 10;
+      const row = transcriptList.querySelector(`.caption-row[data-index="${positionDragState.index}"]`);
+      if (row) row.querySelector(".reset-caption-position").hidden = false;
+      updatePreview();
+    });
+
+    function finishCaptionPositionDrag(event) {
+      if (!positionDragState || (event && positionDragState.pointerId !== event.pointerId)) return;
+      positionDragState = null;
+    }
+    captionInner.addEventListener("pointerup", finishCaptionPositionDrag);
+    captionInner.addEventListener("pointercancel", finishCaptionPositionDrag);
+
+    function seekTimeline(event) {
+      if (!Number.isFinite(video.duration)) return;
+      const x = event.clientX - timelineContent.getBoundingClientRect().left;
+      video.currentTime = Math.min(video.duration, Math.max(0, x / pixelsPerSecond));
+      updatePreview();
+      updateTimelinePlayhead();
+    }
+
+    timelineContent.addEventListener("pointerdown", (event) => {
+      if (isRendering) return;
+      const clip = event.target.closest(".timeline-clip");
+      if (!clip) {
+        lastTimelineClickIndex = null;
+        seekTimeline(event);
+        return;
+      }
+
+      event.preventDefault();
+      const index = Number(clip.dataset.index);
+      lastTimelineClickIndex = index;
+      const caption = captions[index];
+      const edge = event.target.closest(".timeline-handle");
+      dragState = {
+        pointerId: event.pointerId,
+        index,
+        mode: edge ? edge.dataset.edge : "move",
+        initialX: event.clientX,
+        initialStart: caption.start,
+        initialEnd: caption.end,
+        moved: false,
+      };
+      timelineContent.setPointerCapture(event.pointerId);
+      if (video.src && Number.isFinite(video.duration)) video.currentTime = caption.start;
+      updatePreview();
+      updateTimelinePlayhead();
+    });
+
+    timelineContent.addEventListener("pointermove", (event) => {
+      if (!dragState || dragState.pointerId !== event.pointerId) return;
+      const caption = captions[dragState.index];
+      const delta = (event.clientX - dragState.initialX) / pixelsPerSecond;
+      if (Math.abs(event.clientX - dragState.initialX) >= 3) dragState.moved = true;
+      const limit = Number.isFinite(video.duration) ? video.duration : getTimelineDuration();
+      const round = (value) => Math.round(value * 10) / 10;
+
+      if (dragState.mode === "move") {
+        const length = dragState.initialEnd - dragState.initialStart;
+        caption.start = round(Math.min(Math.max(0, limit - length), Math.max(0, dragState.initialStart + delta)));
+        caption.end = round(caption.start + length);
+      } else if (dragState.mode === "start") {
+        caption.start = round(Math.min(dragState.initialEnd - 0.1, Math.max(0, dragState.initialStart + delta)));
+      } else {
+        caption.end = round(Math.max(caption.start + 0.1, Math.min(limit, dragState.initialEnd + delta)));
+      }
+
+      updateTimelineClip(dragState.index);
+      const row = transcriptList.querySelector(`.caption-row[data-index="${dragState.index}"]`);
+      if (row) {
+        row.querySelector(".caption-time input").value = secondsToInput(caption.start);
+        row.querySelectorAll(".caption-time input")[1].value = secondsToInput(caption.end);
+      }
+      updatePreview();
+      updateTimelinePlayhead();
+    });
+
+    function finishTimelineDrag(event) {
+      if (!dragState || (event && dragState.pointerId !== event.pointerId)) return;
+      const moved = dragState.moved;
+      dragState = null;
+      if (moved) renderTranscript();
+    }
+    timelineContent.addEventListener("pointerup", finishTimelineDrag);
+    timelineContent.addEventListener("pointercancel", finishTimelineDrag);
+    timelineContent.addEventListener("dblclick", (event) => {
+      const clip = event.target.closest(".timeline-clip");
+      const index = clip ? Number(clip.dataset.index) : lastTimelineClickIndex;
+      lastTimelineClickIndex = null;
+      if (index === null) return;
+      const row = transcriptList.querySelector(`.caption-row[data-index="${index}"]`);
+      const text = row && row.querySelector(".caption-text");
+      if (text) {
+        text.focus();
+        text.select();
+      }
+    });
+
+    function addCaption(start, end, text) {
+      captions.push({ start, end, text });
+      captions.sort((a, b) => a.start - b.start);
+      renderTranscript();
+    }
+
+    function loadVideo(file) {
+      if (!file || !file.type.startsWith("video/")) {
+        showToast("Choose a valid video file to get started.");
+        return;
+      }
+      if (activeUrl) URL.revokeObjectURL(activeUrl);
+      activeUrl = URL.createObjectURL(file);
+      video.src = activeUrl;
+      video.load();
+      document.getElementById("preview-placeholder").style.display = "none";
+      videoFrame.classList.add("show");
+      document.getElementById("media-card").classList.add("visible");
+      document.getElementById("media-name").textContent = file.name;
+      document.getElementById("media-meta").textContent = `${(file.size / (1024 * 1024)).toFixed(1)} MB · Video ready`;
+      document.querySelector(".project-name").textContent = file.name;
+      video.addEventListener("loadedmetadata", () => {
+        timeline.max = video.duration || 100;
+        document.getElementById("timecode").textContent = `${formatTime(0)} / ${formatTime(video.duration)}`;
+        renderTimeline();
+      }, { once: true });
+      showToast("Video loaded. Add captions or start auto-transcription.");
+    }
+
+    videoInput.addEventListener("change", () => loadVideo(videoInput.files[0]));
+    const uploadBox = document.getElementById("upload-box");
+    uploadBox.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      uploadBox.classList.add("dragging");
+    });
+    uploadBox.addEventListener("dragleave", () => uploadBox.classList.remove("dragging"));
+    uploadBox.addEventListener("drop", (event) => {
+      event.preventDefault();
+      uploadBox.classList.remove("dragging");
+      loadVideo(event.dataTransfer.files[0]);
+    });
+
+    document.getElementById("transcribe-button").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      if (!videoInput.files[0]) {
+        showToast("Upload a video before starting transcription.");
+        return;
+      }
+      button.disabled = true;
+      button.classList.add("loading");
+      button.innerHTML = '<span class="spark">✳</span> &nbsp; Transcribing video…';
+      try {
+        const formData = new FormData();
+        formData.append("video", videoInput.files[0]);
+        const response = await fetch("/api/transcribe", { method: "POST", body: formData });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Transcription failed.");
+        captions.splice(0, captions.length, ...result.captions);
+        renderTranscript();
+        showToast(`Done — ${captions.length} caption lines generated. Edit them anytime.`);
+      } catch (error) {
+        showToast(error.message || "Could not transcribe this video.");
+      } finally {
+        button.disabled = false;
+        button.classList.remove("loading");
+        button.textContent = "✳  Auto-transcribe";
+      }
+    });
+
+    document.getElementById("add-caption").addEventListener("click", () => {
+      const start = video.currentTime || (captions.length ? captions[captions.length - 1].end : 0);
+      addCaption(start, start + 2.5, "Your caption text");
+      showToast("Caption added. Edit the text and timing in the transcript.");
+    });
+
+    document.getElementById("play-button").addEventListener("click", () => {
+      if (isRendering) return;
+      if (!video.src) return showToast("Upload a video to preview it.");
+      if (video.paused) video.play();
+      else video.pause();
+    });
+    video.addEventListener("play", () => { document.getElementById("play-button").textContent = "Ⅱ"; });
+    video.addEventListener("pause", () => { document.getElementById("play-button").textContent = "▶"; });
+    video.addEventListener("timeupdate", () => {
+      timeline.value = video.currentTime;
+      document.getElementById("timecode").textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+      updatePreview();
+      updateTimelinePlayhead();
+    });
+    timeline.addEventListener("input", () => {
+      if (video.src && !isRendering) video.currentTime = Number(timeline.value);
+    });
+    const zoomLevels = [10, 20, 40, 80, 120];
+    function setTimelineZoom(direction) {
+      const currentIndex = zoomLevels.indexOf(pixelsPerSecond);
+      const nextIndex = Math.max(0, Math.min(zoomLevels.length - 1, currentIndex + direction));
+      if (nextIndex === currentIndex) return;
+      const centerSeconds = (timelineScroll.scrollLeft + timelineScroll.clientWidth / 2) / pixelsPerSecond;
+      pixelsPerSecond = zoomLevels[nextIndex];
+      document.getElementById("zoom-label").textContent = `${pixelsPerSecond} px/s`;
+      renderTimeline();
+      timelineScroll.scrollLeft = centerSeconds * pixelsPerSecond - timelineScroll.clientWidth / 2;
+    }
+    document.getElementById("zoom-out").addEventListener("click", () => setTimelineZoom(-1));
+    document.getElementById("zoom-in").addEventListener("click", () => setTimelineZoom(1));
+
+    document.getElementById("ratio-select").addEventListener("change", (event) => {
+      videoFrame.classList.remove("portrait", "square");
+      if (event.target.value !== "landscape") videoFrame.classList.add(event.target.value);
+    });
+    document.getElementById("font-select").addEventListener("change", (event) => { overlay.style.fontFamily = event.target.value; });
+    document.getElementById("size-select").addEventListener("change", () => { updatePreview(); });
+    document.getElementById("position-select").addEventListener("change", (event) => {
+      overlay.style.setProperty("--caption-bottom", `${event.target.value}%`);
+      updatePreview();
+    });
+    document.getElementById("color-select").addEventListener("input", (event) => { captionInner.style.color = event.target.value; });
+    document.getElementById("weight-select").addEventListener("change", (event) => { overlay.style.fontWeight = event.target.value; });
+    document.getElementById("outline-select").addEventListener("change", (event) => {
+      const width = Number(event.target.value);
+      captionInner.style.webkitTextStroke = width ? `${width}px #111` : "0 transparent";
+    });
+    document.getElementById("animation-select").addEventListener("change", () => { lastCaption = ""; updatePreview(); });
+    document.getElementById("theme-grid").addEventListener("click", (event) => {
+      const button = event.target.closest(".theme-button");
+      if (!button) return;
+      document.querySelectorAll(".theme-button").forEach((item) => item.classList.toggle("selected", item === button));
+      overlay.className = `caption-overlay theme-${button.dataset.theme}`;
+      lastCaption = "";
+      updatePreview();
+    });
+
+    function exportSrt() {
+      if (!captions.length) return showToast("Add or transcribe captions before exporting.");
+      const toSrtTime = (seconds) => {
+        const value = Math.max(0, Math.round(seconds * 1000));
+        const hours = Math.floor(value / 3600000);
+        const minutes = Math.floor((value % 3600000) / 60000);
+        const secs = Math.floor((value % 60000) / 1000);
+        const millis = value % 1000;
+        return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")},${String(millis).padStart(3, "0")}`;
+      };
+      const content = captions.map((caption, index) => `${index + 1}\n${toSrtTime(caption.start)} --> ${toSrtTime(caption.end)}\n${caption.text}`).join("\n\n");
+      downloadBlob(new Blob([content], { type: "text/plain;charset=utf-8" }), "captions.srt");
+      showToast("Caption file exported as captions.srt.");
+    }
+
+    document.getElementById("export-button").addEventListener("click", exportSrt);
+
+    function wrapCanvasText(context, text, maxWidth) {
+      const words = text.split(/\s+/);
+      const lines = [];
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && context.measureText(candidate).width > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    function drawCaptionFrame(context, canvas, time) {
+      const width = canvas.width;
+      const height = canvas.height;
+      context.fillStyle = "#08090b";
+      context.fillRect(0, 0, width, height);
+      const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
+      const videoWidth = video.videoWidth * scale;
+      const videoHeight = video.videoHeight * scale;
+      context.drawImage(video, (width - videoWidth) / 2, (height - videoHeight) / 2, videoWidth, videoHeight);
+
+      const caption = captions.find((item) => time >= item.start && time <= item.end && item.text.trim());
+      if (!caption) return;
+      const themeButton = document.querySelector(".theme-button.selected");
+      const theme = themeButton ? themeButton.dataset.theme : "bold";
+      const size = (Number(caption.size) || Number(document.getElementById("size-select").value)) * width / 800;
+      const weight = document.getElementById("weight-select").value;
+      const font = document.getElementById("font-select").value;
+      const themeColors = {
+        highlight: "#191a15",
+        gradient: "#ffd36a",
+        retro: "#ffe8a3",
+        glass: "#ffffff",
+        bubble: "#24231f",
+      };
+      const color = themeColors[theme] || document.getElementById("color-select").value;
+      const text = theme === "bold" || theme === "retro" ? caption.text.toUpperCase() : caption.text;
+      const animation = document.getElementById("animation-select").value;
+      const elapsed = Math.max(0, time - caption.start);
+      const animationDurations = { typewriter: 0.9, glitch: 0.42, zoom: 0.36, wipe: 0.45, blur: 0.45, flicker: 0.45 };
+      const animationDuration = animationDurations[animation] || 0.28;
+      const progress = Math.min(1, elapsed / animationDuration);
+      let alpha = 1;
+      let translateY = 0;
+      let scaleIn = 1;
+      if (animation === "fade") alpha = progress;
+      if (animation === "slide") { alpha = progress; translateY = (1 - progress) * size * 0.55; }
+      if (animation === "pop" || animation === "bounce") { alpha = progress; scaleIn = 0.76 + progress * 0.24; }
+      if (animation === "zoom") { alpha = progress; scaleIn = 1.45 - progress * 0.45; }
+      if (animation === "glitch") alpha = Math.min(1, progress * 1.6);
+      if (animation === "wipe" || animation === "blur") alpha = progress;
+      if (animation === "flicker" && progress < 1) alpha = Math.random() > 0.5 ? 1 : 0.3;
+      const visibleText = animation === "typewriter"
+        ? text.slice(0, Math.ceil(text.length * progress))
+        : text;
+      if (!visibleText.trim()) return;
+      const position = Number(document.getElementById("position-select").value);
+      const customPosition = Number.isFinite(caption.x) && Number.isFinite(caption.y);
+      const centerX = customPosition ? width * caption.x / 100 : width / 2;
+      const centerY = customPosition ? height * caption.y / 100 : height * (1 - position / 100);
+
+      context.save();
+      context.globalAlpha = alpha;
+      const glitchOffset = animation === "glitch" && progress < 1 ? (Math.random() - 0.5) * size * 0.12 : 0;
+      context.translate(centerX + glitchOffset, 0);
+      context.translate(0, translateY);
+      context.scale(scaleIn, scaleIn);
+      if (animation === "wipe") {
+        context.beginPath();
+        context.rect(-width * 0.45, -height, width * 0.9 * progress, height * 2);
+        context.clip();
+      }
+      context.filter = animation === "blur" ? `blur(${(1 - progress) * size * 0.22}px)` : "none";
+      context.font = `${weight} ${size}px ${font}`;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.lineJoin = "round";
+      const lines = wrapCanvasText(context, visibleText, width * 0.84);
+      const lineHeight = size * 1.18;
+      const blockHeight = lines.length * lineHeight;
+      const firstY = centerY - blockHeight / 2;
+      const widest = Math.max(...lines.map((line) => context.measureText(line).width));
+
+      if (theme === "bold" || theme === "typewriter" || theme === "highlight" || theme === "retro" || theme === "glass" || theme === "bubble") {
+        context.fillStyle = theme === "highlight" ? "#d3f36b"
+          : theme === "retro" ? "#28152b"
+            : theme === "glass" ? "#263445a6"
+              : theme === "bubble" ? "#fff8e9"
+                : "#090a0be8";
+        const padX = size * 0.28;
+        const padY = size * 0.14;
+        const left = -widest / 2 - padX;
+        const top = firstY - lineHeight / 2 - padY;
+        const boxWidth = widest + padX * 2;
+        const boxHeight = blockHeight + padY * 2;
+        if (theme === "bubble" && context.roundRect) {
+          context.beginPath();
+          context.roundRect(left, top, boxWidth, boxHeight, size * 0.22);
+          context.fill();
+          context.beginPath();
+          context.moveTo(-size * 0.13, top + boxHeight - 1);
+          context.lineTo(0, top + boxHeight + size * 0.12);
+          context.lineTo(size * 0.13, top + boxHeight - 1);
+          context.closePath();
+          context.fill();
+        } else {
+          context.fillRect(left, top, boxWidth, boxHeight);
+        }
+        if (theme === "glass") {
+          context.strokeStyle = "#ffffff73";
+          context.lineWidth = Math.max(1, size * 0.025);
+          context.strokeRect(left, top, boxWidth, boxHeight);
+        }
+      }
+      context.fillStyle = color;
+      context.shadowBlur = animation === "glitch" && progress < 1
+        ? size * 0.12
+        : theme === "neon" ? size * 0.5 : theme === "clean" || theme === "soft" ? size * 0.18 : 0;
+      context.shadowColor = animation === "glitch" && progress < 1
+        ? "#45efff"
+        : theme === "neon" ? "#b9ed50" : "#000";
+      const outline = Number(document.getElementById("outline-select").value);
+      lines.forEach((line, index) => {
+        const y = firstY + index * lineHeight;
+        if (theme === "gradient") {
+          const gradient = context.createLinearGradient(-widest / 2, y, widest / 2, y);
+          gradient.addColorStop(0, "#ff6a9c");
+          gradient.addColorStop(0.5, "#ffd36a");
+          gradient.addColorStop(1, "#a9ffce");
+          context.fillStyle = gradient;
+        } else if (theme === "retro") {
+          context.strokeStyle = "#f778b7";
+          context.lineWidth = size * 0.1;
+          context.strokeText(line, 0, y);
+        }
+        if (outline) {
+          context.strokeStyle = "#101114";
+          context.lineWidth = size * (outline === 1 ? 0.08 : 0.15);
+          context.strokeText(line, 0, y);
+        }
+        if (animation === "glitch" && progress < 1) {
+          context.fillStyle = "#ff3ee8";
+          context.fillText(line, -size * 0.035, y);
+          context.fillStyle = "#45efff";
+          context.fillText(line, size * 0.035, y);
+          context.fillStyle = color;
+        }
+        context.fillText(line, 0, y);
+      });
+      context.restore();
+    }
+
+    document.getElementById("render-button").addEventListener("click", async (event) => {
+      if (!video.src) return showToast("Upload a video before rendering.");
+      if (!captions.length) return showToast("Add or transcribe captions before rendering.");
+      if (video.readyState < 2 || !video.videoWidth) return showToast("Wait for the video preview to finish loading.");
+      const button = event.currentTarget;
+      const captureVideo = video.captureStream || video.mozCaptureStream;
+      if (!window.MediaRecorder || !captureVideo) {
+        return showToast("Video export is not supported by this browser. Try the latest Chrome or Edge.");
+      }
+      const ratio = document.getElementById("ratio-select").value;
+      const canvas = document.createElement("canvas");
+      if (ratio === "portrait") { canvas.width = 1080; canvas.height = 1920; }
+      else if (ratio === "square") { canvas.width = 1080; canvas.height = 1080; }
+      else { canvas.width = 1920; canvas.height = 1080; }
+      const context = canvas.getContext("2d");
+      const canvasStream = canvas.captureStream(30);
+      let sourceStream;
+      let recorder;
+      let frameId;
+      const originalTime = video.currentTime;
+      const originalMuted = video.muted;
+      isRendering = true;
+      button.disabled = true;
+      document.getElementById("play-button").disabled = true;
+      timeline.disabled = true;
+      try {
+        sourceStream = captureVideo.call(video);
+        const audioTracks = sourceStream.getAudioTracks();
+        const tracks = [...canvasStream.getVideoTracks(), ...audioTracks];
+        const outputStream = new MediaStream(tracks);
+        const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+          .find((type) => MediaRecorder.isTypeSupported(type));
+        if (!mimeType) throw new Error("This browser cannot create a WebM video export.");
+        const chunks = [];
+        recorder = new MediaRecorder(outputStream, { mimeType });
+        const finished = new Promise((resolve, reject) => {
+          recorder.addEventListener("dataavailable", (item) => { if (item.data.size) chunks.push(item.data); });
+          recorder.addEventListener("stop", resolve, { once: true });
+          recorder.addEventListener("error", () => reject(new Error("Video rendering failed.")), { once: true });
+        });
+        const paint = () => {
+          if (video.readyState >= 2) drawCaptionFrame(context, canvas, video.currentTime);
+          const progress = video.duration ? Math.floor(video.currentTime / video.duration * 100) : 0;
+          button.textContent = `Rendering… ${progress}%`;
+          if (!video.paused && !video.ended) frameId = requestAnimationFrame(paint);
+        };
+        video.pause();
+        video.currentTime = 0;
+        video.muted = false;
+        await new Promise((resolve) => {
+          if (video.readyState >= 2) resolve();
+          else video.addEventListener("loadeddata", resolve, { once: true });
+        });
+        drawCaptionFrame(context, canvas, 0);
+        recorder.start(1000);
+        await video.play();
+        paint();
+        await new Promise((resolve) => video.addEventListener("ended", resolve, { once: true }));
+        if (recorder.state !== "inactive") recorder.stop();
+        await finished;
+        const blob = new Blob(chunks, { type: mimeType });
+        downloadBlob(blob, "captioned-video.webm");
+        showToast("Captioned video rendered and downloaded.");
+      } catch (error) {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+        showToast(error.message || "Could not render this video.");
+      } finally {
+        if (frameId) cancelAnimationFrame(frameId);
+        if (sourceStream) sourceStream.getTracks().forEach((track) => track.stop());
+        video.pause();
+        video.muted = originalMuted;
+        if (Number.isFinite(originalTime)) video.currentTime = originalTime;
+        isRendering = false;
+        document.getElementById("play-button").disabled = false;
+        timeline.disabled = false;
+        button.disabled = false;
+        button.textContent = "Render video ↓";
+      }
+    });
+  </script>
+</body>
+</html>
